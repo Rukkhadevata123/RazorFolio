@@ -191,11 +191,19 @@
     });
 
     opener.hidden = false;
-    opener.addEventListener('click', () => {
+    const openSearch = () => {
         resetClosing();
         if (!dialog.open) dialog.showModal();
         input.focus();
         queueSearch();
+    };
+    opener.addEventListener('click', openSearch);
+    addEventListener('keydown', event => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !event.altKey) {
+            event.preventDefault();
+            if (dialog.open) requestClose();
+            else openSearch();
+        }
     });
     dialog.querySelector('[data-search-close]').addEventListener('click', requestClose);
     let startedOutside = false;

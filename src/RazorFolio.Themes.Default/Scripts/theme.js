@@ -69,41 +69,156 @@
                 credit.hidden = false;
             }
         } catch {
-            // Keep the configured image or solid background when the remote provider fails.
+            // Keep the configured image or dynamic gradient background when the remote provider fails.
         }
     }
     initializeBackground();
 
     const root = document.documentElement;
     const header = document.querySelector('.site-header');
-    new ResizeObserver(() => {
-        root.style.setProperty('--header-height', header.offsetHeight + 'px');
-    }).observe(header);
+    if (header) {
+        new ResizeObserver(() => {
+            root.style.setProperty('--header-height', (header.offsetHeight + 16) + 'px');
+        }).observe(header);
+    }
 
+    // Three-State Color Mode Toggle: system (follow OS) <-> light <-> dark
     const toggle = document.querySelector('[data-theme-toggle]');
+    const themeIcon = toggle?.querySelector('[data-theme-icon]');
     let preference;
     try { preference = localStorage.getItem('razorfolio-color-mode'); } catch { }
-    if (preference !== 'light' && preference !== 'dark') preference = null;
+    if (preference !== 'light' && preference !== 'dark') preference = 'system';
     const systemTheme = matchMedia('(prefers-color-scheme: dark)');
-    root.dataset.theme = preference || (systemTheme.matches ? 'dark' : 'light');
 
-    const updateToggle = () => {
-        toggle.textContent = root.dataset.theme === 'dark' ? '浅色' : '深色';
-        toggle.setAttribute('aria-label', '切换至' + toggle.textContent + '模式');
+    const applyColorMode = () => {
+        if (preference === 'light' || preference === 'dark') {
+            root.dataset.theme = preference;
+        } else {
+            delete root.dataset.theme;
+        }
+        if (!toggle) return;
+        const effectiveDark = preference === 'dark' || (preference === 'system' && systemTheme.matches);
+        const labels = {
+            system: '跟随系统（当前' + (effectiveDark ? '深色' : '浅色') + '）',
+            light: '浅色模式',
+            dark: '深色模式'
+        };
+        const nextMode = getNextMode();
+        const nextNames = { system: '跟随系统', light: '浅色模式', dark: '深色模式' };
+        const tip = '当前：' + labels[preference] + '，点击切换至' + nextNames[nextMode];
+        toggle.setAttribute('aria-label', tip);
+        toggle.title = tip;
+        if (themeIcon) {
+            if (preference === 'system') {
+                themeIcon.innerHTML = '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>';
+            } else if (preference === 'light') {
+                themeIcon.innerHTML = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
+            } else {
+                themeIcon.innerHTML = '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
+            }
+        }
     };
-    updateToggle();
-    toggle.hidden = false;
-    systemTheme.addEventListener('change', () => {
-        if (preference) return;
-        root.dataset.theme = systemTheme.matches ? 'dark' : 'light';
-        updateToggle();
-    });
-    toggle.addEventListener('click', () => {
-        root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-        preference = root.dataset.theme;
-        try { localStorage.setItem('razorfolio-color-mode', preference); } catch { }
-        updateToggle();
-    });
+    const getNextMode = () => {
+        if (preference === 'system') return systemTheme.matches ? 'light' : 'dark';
+        if (preference === 'dark') return systemTheme.matches ? 'system' : 'light';
+        return systemTheme.matches ? 'dark' : 'system';
+    };
+    if (toggle) {
+        applyColorMode();
+        toggle.hidden = false;
+        systemTheme.addEventListener('change', () => {
+            if (preference !== 'system') return;
+            applyColorMode();
+        });
+        toggle.addEventListener('click', () => {
+            preference = getNextMode();
+            try {
+                if (preference === 'system') localStorage.removeItem('razorfolio-color-mode');
+                else localStorage.setItem('razorfolio-color-mode', preference);
+            } catch { }
+            applyColorMode();
+        });
+    }
+
+    // MD3 Dynamic Color Seed Popover
+    const seedPicker = document.querySelector('[data-seed-picker]');
+    const seedTrigger = seedPicker?.querySelector('[data-seed-trigger]');
+    const seedMenu = seedPicker?.querySelector('[data-seed-menu]');
+    const seedOptions = [...(seedMenu?.querySelectorAll('[data-seed-option]') || [])];
+    if (seedPicker && seedTrigger && seedMenu && seedOptions.length) {
+        const validSeeds = new Set(seedOptions.map(option => option.dataset.seedOption));
+        let savedSeed;
+        try { savedSeed = localStorage.getItem('razorfolio-color-seed'); } catch { }
+        const currentSeed = validSeeds.has(savedSeed) ? savedSeed : (root.dataset.seed || 'atri');
+        root.dataset.seed = currentSeed;
+
+        const syncSeedOptions = seed => {
+            for (const option of seedOptions) {
+                option.setAttribute('aria-checked', String(option.dataset.seedOption === seed));
+            }
+        };
+        const setMenuOpen = open => {
+            seedMenu.hidden = !open;
+            seedTrigger.setAttribute('aria-expanded', String(open));
+        };
+
+        syncSeedOptions(currentSeed);
+        seedPicker.hidden = false;
+
+        seedTrigger.addEventListener('click', event => {
+            event.stopPropagation();
+            setMenuOpen(seedMenu.hidden);
+        });
+        for (const option of seedOptions) {
+            option.addEventListener('click', () => {
+                const seed = option.dataset.seedOption;
+                root.dataset.seed = seed;
+                syncSeedOptions(seed);
+                try { localStorage.setItem('razorfolio-color-seed', seed); } catch { }
+                setMenuOpen(false);
+            });
+        }
+        document.addEventListener('click', event => {
+            if (!seedMenu.hidden && !seedPicker.contains(event.target)) setMenuOpen(false);
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !seedMenu.hidden) {
+                setMenuOpen(false);
+                seedTrigger.focus({ preventScroll: true });
+            }
+        });
+    }
+
+    // Reading Progress Bar & Back-to-Top FAB
+    const progressBar = document.querySelector('[data-reading-progress]');
+    const backToTop = document.querySelector('[data-back-to-top]');
+    if (backToTop) {
+        backToTop.hidden = false;
+        backToTop.addEventListener('click', () => {
+            const smooth = matchMedia('(prefers-reduced-motion: no-preference)').matches;
+            window.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
+        });
+    }
+    let scrollChromeScheduled = false;
+    function updateScrollChrome() {
+        scrollChromeScheduled = false;
+        if (progressBar) {
+            const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+            const pct = maxScroll > 0 ? Math.min(100, Math.max(0, (window.scrollY / maxScroll) * 100)) : 0;
+            progressBar.style.width = pct + '%';
+        }
+        if (backToTop) {
+            backToTop.classList.toggle('is-visible', window.scrollY > 320);
+        }
+    }
+    function scheduleScrollChrome() {
+        if (scrollChromeScheduled) return;
+        scrollChromeScheduled = true;
+        requestAnimationFrame(updateScrollChrome);
+    }
+    addEventListener('scroll', scheduleScrollChrome, { passive: true });
+    addEventListener('resize', scheduleScrollChrome);
+    updateScrollChrome();
 
     function revealSidebarArticle(container) {
         const current = container?.querySelector('.sidebar-starred a[aria-current="page"], .sidebar-category a[aria-current="page"]');
@@ -117,7 +232,7 @@
 
     const desktopSidebar = document.querySelector('.site-sidebar');
     requestAnimationFrame(() => revealSidebarArticle(desktopSidebar));
-    matchMedia('(min-width: 1200px)').addEventListener('change', () => {
+    matchMedia('(min-width: 1120px)').addEventListener('change', () => {
         revealSidebarArticle(desktopSidebar);
     });
 
@@ -196,7 +311,7 @@
     function updateCurrentHeading() {
         scheduled = false;
         const mobileHeight = summary?.getBoundingClientRect().height || 0;
-        const offset = header.offsetHeight + mobileHeight + 24;
+        const offset = (header ? header.offsetHeight + 16 : 76) + mobileHeight + 20;
         grid.style.setProperty('--reading-offset', offset + 'px');
 
         let current = headings.findLast(heading => heading.getBoundingClientRect().top <= offset + 2) || headings[0];
@@ -223,7 +338,7 @@
     addEventListener('scroll', scheduleHeadingUpdate, { passive: true });
     addEventListener('resize', scheduleHeadingUpdate);
     const readingObserver = new ResizeObserver(scheduleHeadingUpdate);
-    readingObserver.observe(header);
+    if (header) readingObserver.observe(header);
     readingObserver.observe(articleBody);
     if (summary) readingObserver.observe(summary);
     updateCurrentHeading();

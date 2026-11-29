@@ -2,35 +2,39 @@
 @{
     var firstPage = Model.Pagination.CurrentPage == 1;
     var theme = Model.Context.Theme;
+    var hasRightRail = theme.Profile is not null || Model.Context.StarredArticles.Count > 0 || Model.Context.SidebarCategories.Count > 0;
     Metadata.Title = firstPage ? Model.Context.Site.Title : $"{Model.Context.Site.Title} — 第 {Model.Pagination.CurrentPage} 页";
     Metadata.Description = Model.Context.Site.Description;
     Metadata.CssClass = "home-page";
 }
-@if (theme.Hero is { } hero)
-{
-    <section class="hero @(hero.FullScreen ? "" : "hero-compact")" aria-label="博客介绍"
-             data-background-mode="@hero.Background.Mode">
-        @if (hero.Background.Mode != "none" && hero.Background.Image is { } background)
-        {
-            <img class="hero-background" src="@background" alt="">
-        }
-        <div class="hero-content">
-            @if (hero.Image is { } image)
+<div class="home-content">
+    @if (theme.Hero is { } hero)
+    {
+        <section class="hero @(hero.FullScreen ? "" : "hero-compact") @(hero.Background.Mode == "none" ? "hero-tonal" : "")" aria-label="博客介绍"
+                 data-background-mode="@hero.Background.Mode">
+            @if (hero.Background.Mode != "none" && hero.Background.Image is { } background)
             {
-                <img src="@image" width="136" height="136" alt="">
+                <img class="hero-background" src="@background" alt="">
             }
-            <h1>@hero.Title</h1>
-            @if (hero.Description is { } description)
-            {
-                <p>@description</p>
-            }
-            <a href="#rf-articles">向下阅读 ↓</a>
-        </div>
-        <p class="hero-credit" hidden></p>
-    </section>
-}
-<div class="home-content" id="rf-articles">
-    @if (theme.Hero is null)
+            <div class="hero-content">
+                @if (hero.Image is { } image)
+                {
+                    <img class="hero-emblem" src="@image" width="84" height="84" alt="">
+                }
+                <div class="hero-copy">
+                    <p class="hero-kicker">@Model.Context.Site.Title</p>
+                    <h1>@hero.Title</h1>
+                    @if (hero.Description is { } description)
+                    {
+                        <p class="hero-desc">@description</p>
+                    }
+                </div>
+                <a class="hero-cta" href="#rf-articles">向下阅读 ↓</a>
+            </div>
+            <p class="hero-credit" hidden></p>
+        </section>
+    }
+    else
     {
         <header class="page-heading">
             <h1>@Model.Context.Site.Title</h1>
@@ -40,11 +44,11 @@
             }
         </header>
     }
-    <div class="section-heading">
-        <h2 id="rf-articles-title">文章</h2>
+    <div id="rf-articles" class="section-heading">
+        <h2 id="rf-articles-title">最新文章</h2>
         @await PartialAsync(new Shared__BrowseLinks { Model = Model.Context })
     </div>
-    <div class="home-grid @(theme.Profile is null ? "without-profile" : "")">
+    <div class="home-grid @(hasRightRail ? "" : "without-profile")">
         <section class="home-feed" data-home-feed aria-labelledby="rf-articles-title" tabindex="-1">
             <div data-page-content data-page="@Model.Pagination.CurrentPage" aria-busy="false">
                 @if (Model.Articles.Count == 0)
@@ -72,9 +76,55 @@
             </div>
             <p class="pagination-status" data-pagination-status role="status" aria-live="polite"></p>
         </section>
-        @if (theme.Profile is { } profile)
+        @if (hasRightRail)
         {
-            @await PartialAsync(new Shared__Profile { Model = profile })
+            <div class="home-sidebar">
+                @if (theme.Profile is { } profile)
+                {
+                    @await PartialAsync(new Shared__Profile { Model = profile })
+                }
+                @if (Model.Context.StarredArticles.Count > 0)
+                {
+                    <aside class="card side-panel" aria-label="精选文章">
+                        <h2 class="side-panel-title">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                            <span>精选文章</span>
+                        </h2>
+                        <ul class="side-panel-list">
+                            @foreach (var article in Model.Context.StarredArticles)
+                            {
+                                <li><a href="@article.Url"><span>@article.Info.Title</span><span class="side-arrow" aria-hidden="true">→</span></a></li>
+                            }
+                        </ul>
+                    </aside>
+                }
+                @if (Model.Context.SidebarCategories.Count > 0)
+                {
+                    <aside class="card side-panel" aria-label="文章分类">
+                        <h2 class="side-panel-title">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>
+                            <span>文章分类</span>
+                        </h2>
+                        <ul class="side-cat-chips">
+                            @foreach (var group in Model.Context.SidebarCategories)
+                            {
+                                var firstArticle = group.Articles.Count > 0 ? group.Articles[0] : null;
+                                var catHref = firstArticle?.Categories.FirstOrDefault(c => c.Name == group.Name)?.Url;
+                                <li>
+                                    @if (catHref is not null)
+                                    {
+                                        <a href="@catHref">@group.Name <span class="count">@group.Articles.Count</span></a>
+                                    }
+                                    else
+                                    {
+                                        <span class="side-cat-static">@group.Name <span class="count">@group.Articles.Count</span></span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </aside>
+                }
+            </div>
         }
     </div>
 </div>

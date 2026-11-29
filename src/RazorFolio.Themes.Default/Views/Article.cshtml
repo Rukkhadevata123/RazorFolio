@@ -12,7 +12,7 @@
 <div class="article-grid @(Model.Headings.Count == 0 ? "without-toc" : "") @(hasSidebar ? "" : "without-sidebar")">
     @if (hasSidebar)
     {
-        <aside class="site-sidebar">
+        <aside class="site-sidebar card">
             <h2>浏览</h2>
             @await PartialAsync(new Shared__Sidebar { Model = Model.Context })
         </aside>
@@ -28,8 +28,16 @@
         <article>
             <header class="article-header">
                 <div class="article-tools">
-                    <nav class="breadcrumb" aria-label="站点导航"><a href="@Model.HomeUrl">← 返回首页</a></nav>
-                    <button type="button" data-print-article hidden>打印文章</button>
+                    <nav class="breadcrumb" aria-label="站点导航">
+                        <a class="tonal-btn back-btn" href="@Model.HomeUrl">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                            <span>返回首页</span>
+                        </a>
+                    </nav>
+                    <button class="tonal-btn" type="button" data-print-article hidden>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
+                        <span>打印文章</span>
+                    </button>
                 </div>
                 <p class="print-status" data-print-status role="status" hidden></p>
                 @if (Model.TitleHtml is { } titleHtml)
@@ -40,39 +48,54 @@
                 {
                     <h1>@Model.Info.Title</h1>
                 }
-                @if (Model.Info.Draft)
+                @if (!string.IsNullOrWhiteSpace(Model.Info.Description))
                 {
-                    <p class="draft-label">草稿 · 仅供开发预览</p>
+                    <p class="article-lead">@Model.Info.Description</p>
                 }
-                @if (Model.Info.IsArticle && Model.Info.Date is { } date)
+                @if (Model.Info.Draft || (Model.Info.IsArticle && Model.Info.Date is not null) || Model.Info.Updated is not null || Model.Info.IsArticle || Model.Categories.Count > 0)
                 {
-                    var dateText = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                    <p class="article-date"><time datetime="@dateText">@dateText</time></p>
-                }
-                @if (Model.Info.Updated is { } updated)
-                {
-                    var updatedText = updated.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                    <p class="article-date article-updated">更新于 <time datetime="@updatedText">@updatedText</time></p>
-                }
-                @if (Model.Info.IsArticle)
-                {
-                    <p class="article-date article-reading-time">预计阅读 @Model.Info.ReadingTimeMinutes 分钟</p>
-                }
-                @if (Model.Categories.Count > 0)
-                {
-                    <ul class="article-categories" aria-label="文章分类">
-                        @foreach (var category in Model.Categories)
+                    <div class="article-meta-bar">
+                        @if (Model.Info.Draft)
                         {
-                            <li><a href="@category.Url">@category.Name</a></li>
+                            <span class="draft-label tonal-badge draft-badge">草稿 · 仅供开发预览</span>
                         }
-                    </ul>
+                        @if (Model.Categories.Count > 0)
+                        {
+                            <ul class="article-categories" aria-label="文章分类">
+                                @foreach (var category in Model.Categories)
+                                {
+                                    <li><a class="tonal-badge" href="@category.Url">@category.Name</a></li>
+                                }
+                            </ul>
+                        }
+                        @if (Model.Info.IsArticle && Model.Info.Date is { } date)
+                        {
+                            var dateText = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                            <span class="article-date">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                                <time datetime="@dateText">@dateText</time>
+                            </span>
+                        }
+                        @if (Model.Info.Updated is { } updated)
+                        {
+                            var updatedText = updated.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                            <span class="article-date article-updated">更新于 <time datetime="@updatedText">@updatedText</time></span>
+                        }
+                        @if (Model.Info.IsArticle)
+                        {
+                            <span class="article-date article-reading-time">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                                预计阅读 @Model.Info.ReadingTimeMinutes 分钟
+                            </span>
+                        }
+                    </div>
                 }
                 @if (Model.Tags.Count > 0)
                 {
                     <ul class="article-tags" aria-label="文章标签">
                         @foreach (var tag in Model.Tags)
                         {
-                            <li><a href="@tag.Url">#@tag.Name</a></li>
+                            <li><a class="tag-chip" href="@tag.Url">#@tag.Name</a></li>
                         }
                     </ul>
                 }
@@ -124,11 +147,11 @@
             <nav class="article-navigation" aria-label="文章导航">
                 @if (Model.Navigation.Previous is { } previous)
                 {
-                    <a href="@previous.Url" rel="prev"><span>上一篇</span>@previous.Info.Title</a>
+                    <a href="@previous.Url" rel="prev"><span>← 上一篇</span><strong>@previous.Info.Title</strong></a>
                 }
                 @if (Model.Navigation.Next is { } next)
                 {
-                    <a href="@next.Url" rel="next"><span>下一篇</span>@next.Info.Title</a>
+                    <a href="@next.Url" rel="next"><span>下一篇 →</span><strong>@next.Info.Title</strong></a>
                 }
             </nav>
         }

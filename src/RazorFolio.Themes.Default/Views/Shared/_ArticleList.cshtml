@@ -3,23 +3,49 @@
 <ul class="article-list">
     @foreach (var article in Model)
     {
-        <li class="card post-card">
-            <h3><a href="@article.Url">@article.Info.Title</a></h3>
-            @if (article.Info.Description is { } description)
+        var hasDesc = !string.IsNullOrWhiteSpace(article.Info.Description);
+        <li class="card post-card @(hasDesc ? "" : "is-compact") @(article.Info.Star ? "is-featured" : "")">
+            @if (article.Info.Star || article.Info.Draft || article.Categories.Count > 0 || article.Info.Date is not null)
             {
-                <p class="article-description">@description</p>
-            }
-            @if (article.Info.Draft || article.Info.Date is not null || article.Info.Tags.Count > 0 || article.Info.Categories.Count > 0)
-            {
-                <div class="meta">
-                    @if (article.Info.Draft) { <span class="draft-label">草稿</span> }
+                <div class="post-card-top">
+                    @if (article.Info.Star)
+                    {
+                        <span class="tonal-badge tertiary">★ 精选</span>
+                    }
+                    @if (article.Info.Draft)
+                    {
+                        <span class="tonal-badge draft-badge">草稿</span>
+                    }
+                    @foreach (var category in article.Categories)
+                    {
+                        <a class="tonal-badge" href="@category.Url">@category.Name</a>
+                    }
                     @if (article.Info.Date is { } date)
                     {
                         var dateText = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                        <time class="article-date" datetime="@dateText">@dateText</time>
+                        <time class="article-date" datetime="@dateText">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                            @dateText
+                        </time>
                     }
-                    @foreach (var category in article.Categories) { <a href="@category.Url">@category.Name</a> }
-                    @foreach (var tag in article.Tags) { <a href="@tag.Url">#@tag.Name</a> }
+                </div>
+            }
+            <h3><a href="@article.Url">@article.Info.Title</a></h3>
+            @if (hasDesc)
+            {
+                <p class="article-description">@article.Info.Description</p>
+            }
+            @if (article.Tags.Count > 0 || article.Info.ReadingTimeMinutes > 0)
+            {
+                <div class="meta">
+                    @foreach (var tag in article.Tags)
+                    {
+                        <a class="tag-chip" href="@tag.Url">#@tag.Name</a>
+                    }
+                    @if (article.Info.ReadingTimeMinutes > 0)
+                    {
+                        <span class="reading-min">@article.Info.ReadingTimeMinutes min</span>
+                    }
                 </div>
             }
         </li>
