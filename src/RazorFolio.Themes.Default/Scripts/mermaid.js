@@ -5,8 +5,9 @@
 
     const libraryUrl = new URL('mermaid.tiny.js', document.currentScript.src);
     const root = document.documentElement;
+    const systemTheme = matchMedia('(prefers-color-scheme: dark)');
     let renderSequence = 0;
-    let requestedTheme = currentTheme();
+    let themeRevision = 0;
     let rendering = false;
 
     const diagrams = blocks.map((block, index) => {
@@ -36,10 +37,6 @@
         return { source, figure, viewport, status, details };
     });
 
-    function currentTheme() {
-        return root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    }
-
     function loadLibrary() {
         return new Promise((resolve, reject) => {
             const script = document.createElement('script');
@@ -63,9 +60,21 @@
         });
     }
 
-    function configuration(theme) {
+    function configuration() {
         const style = getComputedStyle(root);
-        const color = name => style.getPropertyValue(name).trim();
+        // Mermaid Tiny needs sRGB colors; the theme tokens can contain OKLCH.
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 1;
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        context.globalCompositeOperation = 'copy';
+        function color(name) {
+            const value = style.getPropertyValue(name).trim();
+            if (!CSS.supports('color', value)) throw new Error(`Invalid theme color ${name}: ${value}`);
+            context.fillStyle = value;
+            context.fillRect(0, 0, 1, 1);
+            const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+            return a === 255 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${a / 255})`;
+        }
         return {
             startOnLoad: false,
             securityLevel: 'strict',
@@ -77,7 +86,7 @@
             flowchart: { useMaxWidth: false },
             sequence: { useMaxWidth: false },
             themeVariables: {
-                darkMode: theme === 'dark',
+                darkMode: root.dataset.theme ? root.dataset.theme === 'dark' : systemTheme.matches,
                 background: color('--surface'),
                 primaryColor: color('--soft'),
                 primaryTextColor: color('--text'),
@@ -111,16 +120,24 @@
         }
 
         async function renderDiagrams() {
+            themeRevision++;
             if (rendering) return;
             rendering = true;
             try {
-                let theme;
+                let revision;
                 do {
-                    theme = requestedTheme;
-                    const options = configuration(theme);
-                    mermaid.initialize(options);
+                    revision = themeRevision;
+                    let options;
+                    try {
+                        options = configuration();
+                        mermaid.initialize(options);
+                    } catch (error) {
+                        for (const diagram of diagrams) showFailure(diagram, '图表主题初始化失败，已保留源码。');
+                        console.warn('RazorFolio: Mermaid theme could not be initialized.', error);
+                        return;
+                    }
                     for (const diagram of diagrams) {
-                        if (theme !== requestedTheme) break;
+                        if (revision !== themeRevision) break;
                         // A private host keeps parser failures and temporary SVGs out of the article.
                         const host = document.createElement('div');
                         host.style.cssText = 'position:absolute;left:-100000px;top:0;visibility:hidden;';
@@ -128,7 +145,7 @@
                         try {
                             const id = 'rf-mermaid-' + (++renderSequence);
                             const { svg } = await mermaid.render(id, diagram.source, host);
-                            if (theme !== requestedTheme) break;
+                            if (revision !== themeRevision) break;
                             // Mermaid's strict renderer sanitizes its SVG; the source stays in the code block.
                             diagram.viewport.innerHTML = svg;
                             diagram.viewport.style.backgroundColor = options.themeVariables.background;
@@ -137,25 +154,24 @@
                             if (diagram.figure.dataset.rendered !== 'true') diagram.details.open = false;
                             diagram.figure.dataset.rendered = 'true';
                         } catch (error) {
-                            if (theme !== requestedTheme) break;
+                            if (revision !== themeRevision) break;
                             showFailure(diagram, '图表语法有误或暂不支持，已保留源码。');
                             console.warn('RazorFolio: Mermaid diagram could not be rendered.', error);
                         } finally {
                             host.remove();
                         }
                     }
-                } while (theme !== requestedTheme);
+                } while (revision !== themeRevision);
             } finally {
                 rendering = false;
             }
         }
 
-        const observer = new MutationObserver(() => {
-            requestedTheme = currentTheme();
-            renderDiagrams();
+        const observer = new MutationObserver(renderDiagrams);
+        observer.observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-seed'] });
+        systemTheme.addEventListener('change', () => {
+            if (!root.dataset.theme) renderDiagrams();
         });
-        observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-        requestedTheme = currentTheme();
         await renderDiagrams();
     }
 

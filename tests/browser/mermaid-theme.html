@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Copy this page, Styles/theme.css, Scripts/mermaid.js and Scripts/vendor/mermaid.tiny.js
+     into one directory (the published loader expects the library beside it), then open the page. -->
+<html lang="zh-CN" data-theme="light" data-seed="yoimiya">
+<meta charset="utf-8">
+<title>Mermaid theme regression</title>
+<link rel="stylesheet" href="theme.css">
+<article>
+    <div class="code-block" data-language="mermaid"><pre><code>flowchart LR
+A[编写文章] --> B[发布]</code></pre></div>
+</article>
+<output id="result">Running</output>
+<script src="mermaid.js"></script>
+<script>
+(async () => {
+    const root = document.documentElement;
+    const figure = document.querySelector('.mermaid-diagram');
+    const result = document.querySelector('#result');
+    async function waitFor(check) {
+        for (let attempt = 0; attempt < 200; attempt++) {
+            if (check()) return;
+            await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        throw new Error(figure.querySelector('.mermaid-status').textContent);
+    }
+
+    const nodeFill = () => {
+        const rect = figure.querySelector('svg .node rect');
+        return rect && getComputedStyle(rect).fill;
+    };
+    try {
+        await waitFor(() => figure.dataset.rendered === 'true' && nodeFill());
+        const lightFill = nodeFill();
+        root.dataset.seed = 'forest';
+        await waitFor(() => nodeFill() && nodeFill() !== lightFill);
+        const forestFill = nodeFill();
+        root.dataset.theme = 'dark';
+        await waitFor(() => nodeFill() && nodeFill() !== forestFill);
+
+        root.style.setProperty('--soft', 'invalid-color');
+        root.dataset.seed = 'atri';
+        await waitFor(() => figure.dataset.rendered === 'false' &&
+            !figure.querySelector('.mermaid-status').hidden && figure.querySelector('details').open);
+        root.style.removeProperty('--soft');
+        root.dataset.theme = 'light';
+        await waitFor(() => figure.dataset.rendered === 'true' && nodeFill());
+        result.textContent = 'PASS';
+    } catch (error) {
+        result.textContent = 'FAIL: ' + error.message;
+    }
+})();
+</script>
+</html>
