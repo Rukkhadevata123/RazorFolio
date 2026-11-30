@@ -1,22 +1,23 @@
 # Razor 模板编译器
 
-默认主题的 MSBuild 目标调用此编译器，将 `Views/**/*.cshtml` 转为中间输出目录下的 `Razor/RazorFolioTemplate_*.g.cs`，再作为 C# 编译进主题程序集。使用 `--artifacts-path artifacts/build` 时，可以在 `artifacts/build/obj/RazorFolio.Themes.Default/` 查找生成文件。运行时直接创建编译好的模板实例。
+`RazorFolio.TemplateCompiler` 是构建期工具，负责将 [RazorFolio.Themes.Default](../RazorFolio.Themes.Default) 中的 `Views/**/*.cshtml` 预编译为强类型 C# 代码，使最终程序无需运行时 Razor 编译、兼容 NativeAOT 发布，也不依赖 `Microsoft.AspNetCore.App`。
 
-编译器引用当前 SDK 自带的官方 Razor/Roslyn DLL。SDK 功能带和补丁更新策略由 `global.json` 指定；升级功能带前须核对编译器 API、源位置诊断和生成结果。构建工具不参与目标程序的 NativeAOT 发布；主题的项目引用显式隔离 RID、自包含和 AOT 属性。
+## 工作原理
 
-## 模板约定
+1. `RazorFolio.Themes.Default.csproj` 在 `CoreCompile` 前调用本工具。
+2. 编译器借助当前 .NET SDK 内置的官方 Razor/Roslyn 组件，将模板生成到中间输出目录的 `Razor/RazorFolioTemplate_*.g.cs`（使用 `--artifacts-path artifacts/build` 时位于 `artifacts/build/obj/RazorFolio.Themes.Default/`）。
+3. 每次构建同步核对模板清单：只覆盖内容变化的生成文件，并清理已删除模板对应的 `.g.cs`。
+4. 项目引用显式隔离了 RID、自包含与 NativeAOT 属性，保证本工具仅运行于构建期，不进入最终发布产物。
 
-- 页面继承 `PageTemplate<TModel>`，局部模板继承 `RazorTemplate<TModel>`，通过 `@inherits` 声明。
-- `Model` 为强类型且必须初始化；页面通过 `Metadata.Title`、`Description`、`CssClass` 提供布局元数据。
-- 用 `@await PartialAsync(new Shared__Sidebar { Model = Model.Context })` 调用局部模板。类型名由相对于 Views 的路径去扩展名、将目录分隔符改为 `_` 得到；例如 `Shared/_Sidebar.cshtml` 对应 `Shared__Sidebar`。文件路径只接受 ASCII 标识符字符，冲突会失败。
-- 普通表达式和动态属性值默认 HTML 编码；`Raw(string)` 仅用于可信作者 HTML。模板渲染结果用内部 `HtmlContent` 包装，组合时不重复编码。
-- 布局由 `RazorPageRenderer` 显式调用，接收 `LayoutModel`。不使用 `_ViewStart`、字符串查找局部模板、`ViewData`、Tag Helpers 或其他 MVC 服务。
-- 每次渲染创建新模板实例；渲染器可并发使用，取消令牌传递给局部模板和布局。
+## 模板编写约定
 
-## 生成与验证
+- **基类声明**：页面继承 `PageTemplate<TModel>`，局部模板继承 `RazorTemplate<TModel>`，通过 `@inherits` 显式指定。
+- **强类型模型**：页面通过 `Metadata.Title`、`Description`、`CssClass` 等属性向布局传递元数据，不使用 `_ViewStart`、`ViewData`、Tag Helpers 或其他 MVC 服务。
+- **局部模板调用**：使用 `@await PartialAsync(new Shared__Sidebar { Model = Model.Context })`。生成类名由相对于 `Views/` 的路径去扩展名并将目录分隔符替换为 `_` 得到（例如 `Shared/_Sidebar.cshtml` → `Shared__Sidebar`）；路径仅允许 ASCII 标识符字符。
+- **编码安全**：普通表达式与属性默认自动 HTML 编码；`Raw(string)` 仅用于可信作者 HTML，内部通过 `HtmlContent` 避免重复编码。
+- **并发渲染**：布局由 `RazorPageRenderer` 显式调用并传入 `LayoutModel`；每次渲染创建独立模板实例，支持并发并传递取消令牌。
 
-每次构建重新核对模板集合，只写入内容发生变化的生成文件，并删除已移除模板对应的生成文件。生成保留 `.cshtml` 源位置，Razor 语法错误和生成后的 C# 类型错误均会阻止构建。
+## 修改与验证
 
-生成的主题代码不依赖 `Microsoft.AspNetCore.App`。完整 CLI 的原生发布方法见[发布说明](../../docs/releasing.md)。
-
-修改编译器时，检查生成结果、源位置诊断、模板新增/移除后的重建，以及 NativeAOT 发布。
+- 模板中的 Razor 语法错误或 C# 类型错误会保留 `.cshtml` 源位置并直接阻断构建。
+- 升级 [global.json](../../global.json) 中的 SDK 功能带或修改本编译器时，请重点验证：生成文件 diff、源位置诊断、增删模板后的增量重建，以及 NativeAOT 发布（见[构建与发布](../../docs/releasing.md)）。

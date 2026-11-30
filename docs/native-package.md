@@ -1,31 +1,64 @@
-# 使用 RazorFolio 原生包
+# 使用原生包
 
-从 [Releases](https://github.com/Rukkhadevata123/RazorFolio/releases) 下载 Windows x64 的 `.zip` 或 Linux x64 的 `.tar.gz`，将整个包解压到独立目录。原生程序可直接运行，无需安装 .NET。Linux 包使用系统的 glibc，构建基线见包内的 `build-info.txt`。
+RazorFolio 在 [Releases](https://github.com/Rukkhadevata123/RazorFolio/releases) 提供 Windows x64（`.zip`）与 Linux x64（`.tar.gz`）原生包。下载后解压到独立目录即可运行，无需安装 .NET 运行时。
 
-## 创建和预览
+::: tip 平台要求
+Linux 原生包使用系统 glibc，构建基线记录在压缩包内的 `build-info.txt` 中。
+:::
 
-在解压目录中运行以下命令。Windows 将 `./rf` 换成 `.\rf.exe`。
+## 校验下载文件
 
-```text
+建议在首次使用前用对应的 `.sha256` 文件核对压缩包完整性：
+
+```bash
+# Linux
+sha256sum --check razorfolio-<version>-linux-x64.tar.gz.sha256
+```
+
+```powershell
+# Windows (PowerShell)
+Get-FileHash razorfolio-<version>-win-x64.zip -Algorithm SHA256
+```
+
+## 创建、预览与构建
+
+在解压目录下运行以下命令（Windows 请将 `./rf` 替换为 `.\rf.exe`）：
+
+```bash
+# 1. 创建新站点（目标目录须不存在或为空）
 ./rf new ../my-blog
+
+# 2. 启动开发预览（含草稿与热重载，默认端口 8080）
 ./rf dev --site ../my-blog
 ```
 
-`new` 接受尚不存在或为空的目录。打开 `http://127.0.0.1:8080/`，编辑 `my-blog/content/hello.md`。图片和附件放在 `static/`，站点设置写在 `razorfolio.json`。
+打开 `http://127.0.0.1:8080/`，编辑 `my-blog/content/hello.md` 即可看到实时更新。按 `Ctrl+C` 停止预览。
 
-按 Ctrl+C 结束开发预览。用以下命令生成正式站点并查看结果。
+生成正式静态站点并本地验证：
 
-```text
+```bash
+# 正式构建（排除草稿，产物输出至 public/）
 ./rf build --site ../my-blog
+
+# 预览正式产物（地址见终端输出）
 ./rf preview --site ../my-blog
 ```
 
-正式构建会排除草稿。预览入口见终端输出，部署时上传站点的整个 `public/`。两种预览模式都支持 `--port`。
+- `dev` 与 `preview` 均支持 `--port <端口号>`。
+- 部署时上传整个 `public/` 目录即可。
 
-## 校验与升级
+## 查看版本与升级
 
-用 `./rf --version` 查看版本。Linux 可用 `sha256sum --check <校验文件>` 核对下载，Windows 可用 `Get-FileHash <压缩包> -Algorithm SHA256` 与对应的 `.sha256` 文件比较。
+```bash
+./rf --version
+```
 
-升级时将新包解压到另一目录，用新程序构建原有站点即可。
+升级时将新版压缩包解压到新目录，直接用新版 `rf` 重新构建现有站点即可，无需迁移站点内容。
 
-如需配置、写作或部署示例，请查阅 [RazorFolio 仓库](https://github.com/Rukkhadevata123/RazorFolio)。本项目使用 MIT 许可证，随程序分发的依赖许可证见包内的 `licenses/`。
+## 下一步
+
+- [配置站点和主题](configuration.md) — 自定义标题、导航、Hero 首屏、作者卡片与自定义样式
+- [写文章](writing.md) — Front Matter、图片附件、代码高亮、Mermaid 与数学公式
+- [部署到 GitHub Pages](github-pages.md) — 用 GitHub Actions 自动构建并上线
+
+本项目采用 MIT 许可证，随原生包分发的依赖许可证位于包内的 `licenses/` 目录。

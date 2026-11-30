@@ -1,10 +1,19 @@
-# 文档站
+# 文档站说明
 
-站点使用仓库 README 和 `docs/*.md` 中的指南。准备脚本在临时副本里添加标题、分类和标签，为章节设置与 GitHub 链接对应的锚点，将源码链接指向 GitHub，并复制 workflow 示例供下载。
+RazorFolio 使用自身将仓库根目录的 [README.md](../README.md) 与 `docs/*.md` 构建为在线文档站。
 
-workflow 下载文件使用 `.yml.txt` 后缀，在博客仓库中保存时去掉末尾的 `.txt`。
+## 准备脚本的职责
 
-在仓库根目录执行以下命令，使用 `global.json` 指定的 SDK。
+[prepare-docs.cs](../build/prepare-docs.cs) 会将文档整理到临时站点目录，完成以下处理：
+
+1. 按文档站导航为各篇指南注入 Front Matter（标题、分类、标签）。
+2. 为章节标题补齐与 GitHub 一致的显式锚点（`{#id}`），确保 `--strict-links` 校验通过。
+3. 将指向源码文件的相对链接重写为对应提交的 GitHub 链接。
+4. 复制 `docs/workflows/*.yml` 为 `static/docs/workflows/*.yml.txt` 供直接浏览与下载（保存到博客仓库时去掉末尾 `.txt`）。
+
+## 本地构建与预览
+
+使用 [global.json](../global.json) 指定的 .NET SDK，在仓库根目录依次执行：
 
 ```bash
 dotnet run --file build/prepare-docs.cs --artifacts-path artifacts/docs-tools -- --output artifacts/docs-site
@@ -12,6 +21,9 @@ dotnet run --project src/RazorFolio.Cli -- build --site artifacts/docs-site --st
 dotnet run --project src/RazorFolio.Cli -- preview --site artifacts/docs-site
 ```
 
-准备脚本使用新建或空目录。再次准备时，可通过 `--output` 选择另一目录。只修改主题或生成器时，直接重新执行构建即可。
+- 准备脚本要求 `--output` 指向尚不存在或为空的目录；重复准备前请清理旧目录或换用新路径。
+- 如果仅修改了生成器或默认主题，直接重新执行 `build` 即可。
 
-`Documentation` 工作流在 PR 中用项目子路径检查构建。在 `main` 上构建成功后，通过 Actions 部署到本仓库的 Pages。首次启用时，在仓库 **Settings → Pages** 将 Source 设为 **GitHub Actions**。部署 URL 从 Pages 配置获取。
+## 自动部署
+
+[Documentation](../.github/workflows/docs-pages.yml) 工作流会在 PR 中使用子路径执行 `--strict-links` 校验；合并到 `main` 后自动部署至本仓库 GitHub Pages（需在仓库 **Settings → Pages** 中将 Source 设为 **GitHub Actions**）。
