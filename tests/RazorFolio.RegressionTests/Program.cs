@@ -15,6 +15,8 @@ Console.WriteLine($"Regression sites: {runDirectory}");
 
 await BuildArticleSiteAsync(Path.Combine(runDirectory, "articles"));
 Console.WriteLine("PASS: article URLs, build URL override, link diagnostics, drafts and metadata");
+await BuildMarkdownThemeAsync(Path.Combine(runDirectory, "markdown-theme"));
+Console.WriteLine("PASS: Markdown container titles and aligned tables");
 await BuildRelatedArticlesAsync(Path.Combine(runDirectory, "related"));
 Console.WriteLine("PASS: related article ordering, fallbacks and draft filtering");
 await RebuildSiteAsync(Path.Combine(runDirectory, "rebuild"));
@@ -108,6 +110,42 @@ static async Task BuildArticleSiteAsync(string site)
         "RSS links must use the build URL.");
     Require(originalConfig.SequenceEqual(File.ReadAllBytes(Path.Combine(site, "razorfolio.json"))),
         "The build URL must leave the site configuration untouched.");
+}
+
+static async Task BuildMarkdownThemeAsync(string site)
+{
+    Write(site, "content/formatting.md", """
+        :::: details `static/custom.css` &amp; <x> *literal*
+        ::: warning Use `` a`b &amp; <x> `` and \` &#96; `open
+        Inner **body**.
+        :::
+        After.
+        ::::
+
+        ::: tip
+        Default title.
+        :::
+
+        | Name | Center | Right |
+        | ---- | :----: | ----: |
+        | a\|b | `inline` | value |
+        """);
+    var target = SiteBuildTarget.Production(site);
+    await CreateBuilder().BuildAsync(target);
+    var html = Read(target.OutputDirectory, "formatting.html");
+
+    Require(Regex.IsMatch(html, """<th style="text-align:\s*center;?">Center</th>""") &&
+            Regex.IsMatch(html, """<td style="text-align:\s*right;?">value</td>""") &&
+            html.Contains("<td>a|b</td>", StringComparison.Ordinal),
+        "GFM table alignment and escaped pipes must survive article rendering.");
+    Require(html.Contains("<summary><code>static/custom.css</code> &amp; &lt;x&gt; *literal*</summary>",
+        StringComparison.Ordinal), "A details title must render code spans and escape plain text.");
+    Require(html.Contains("<p class=\"custom-container-title\">Use <code>a`b &amp;amp; &lt;x&gt;</code> and ` ` `open</p>",
+        StringComparison.Ordinal), "A callout title must preserve code contents and render escaped backticks as text.");
+    Require(Regex.IsMatch(html, """<details class="custom-container details">.*?<aside class="custom-container warning">.*?Inner <strong>body</strong>\..*?</aside>\s*<p>After\.</p>\s*</details>""",
+        RegexOptions.Singleline), "A nested warning must stay inside its details container.");
+    Require(html.Contains("<p class=\"custom-container-title\">提示</p>", StringComparison.Ordinal),
+        "A callout without a title must use its default label.");
 }
 
 static async Task BuildRelatedArticlesAsync(string site)

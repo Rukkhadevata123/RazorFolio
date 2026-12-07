@@ -3,7 +3,7 @@
     const article = document.querySelector('.article-body');
     if (!button || !article || typeof window.print !== 'function') return;
     const status = document.querySelector('[data-print-status]');
-    const scaledFormulas = new Map();
+    const label = button.querySelector('span');
 
     function waitForContent() {
         for (const image of article.querySelectorAll('img')) image.loading = 'eager';
@@ -31,29 +31,29 @@
         });
     }
 
-    function restoreFormulas() {
-        for (const [formula, zoom] of scaledFormulas) formula.style.zoom = zoom;
-        scaledFormulas.clear();
-    }
+    const displayFormulas = () => article.querySelectorAll('div.math > .katex-display');
 
     addEventListener('beforeprint', () => {
-        restoreFormulas();
         for (const image of article.querySelectorAll('img')) image.loading = 'eager';
-        for (const formula of article.querySelectorAll('div.math > .katex-display')) {
-            const available = formula.parentElement.clientWidth;
-            const width = formula.scrollWidth;
-            if (available > 0 && width > available) {
-                scaledFormulas.set(formula, formula.style.zoom);
-                formula.style.zoom = String(available / width);
-            }
+        for (const formula of displayFormulas()) {
+            // beforeprint can still see the screen layout. Measure the natural width in em;
+            // the print stylesheet will fit it to the actual page column.
+            const minWidth = formula.style.minWidth;
+            formula.style.minWidth = '0';
+            const widthEm = formula.getBoundingClientRect().width / parseFloat(getComputedStyle(formula).fontSize);
+            formula.style.minWidth = minWidth;
+            if (widthEm > 0) formula.style.setProperty('--print-formula-width-em', widthEm);
         }
     });
-    addEventListener('afterprint', restoreFormulas);
+    addEventListener('afterprint', () => {
+        for (const formula of displayFormulas()) formula.style.removeProperty('--print-formula-width-em');
+    });
 
     button.hidden = false;
     button.addEventListener('click', async () => {
-        button.disabled = true;
-        button.textContent = '准备打印…';
+        if (button.getAttribute('aria-disabled') === 'true') return;
+        button.setAttribute('aria-disabled', 'true');
+        label.textContent = '准备打印…';
         status.hidden = true;
         try {
             if (await waitForContent()) {
@@ -63,8 +63,8 @@
                 status.hidden = false;
             }
         } finally {
-            button.disabled = false;
-            button.textContent = '打印文章';
+            button.removeAttribute('aria-disabled');
+            label.textContent = '打印文章';
         }
     });
 })();
