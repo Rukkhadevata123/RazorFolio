@@ -1,6 +1,6 @@
 # RazorFolio
 
-RazorFolio 是用 C# 和 .NET 11 编写的静态博客生成器。用 Markdown 写文章，运行 `rf build` 即可生成能部署到静态托管服务的博客。Windows x64 和 Linux x64 原生包解压后即可使用，无需安装 .NET 或 Node.js。
+RazorFolio 是用 C# 和 .NET 11 编写的静态博客生成器。用 Markdown 写文章，运行 `rf build` 即可生成能部署到静态托管服务的博客。Windows x64 和 Linux x64 原生包无需安装 .NET 或 Node.js。Linux 系统需提供 glibc 和 ICU。
 
 | 桌面首页 · 浅色 | 手机阅读 · 深色 |
 | --- | --- |

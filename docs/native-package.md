@@ -2,7 +2,7 @@
 
 在 [Releases](https://github.com/Rukkhadevata123/RazorFolio/releases) 选择一个版本，下载对应平台的压缩包和同名 `.sha256` 文件，放在同一目录。Windows x64 使用 `.zip`，Linux x64 使用 `.tar.gz`。这两个包都包含 `rf`，无需另装 .NET 运行时。
 
-Linux 原生包使用系统 glibc，构建基线记录在压缩包内的 `build-info.txt` 中。
+Linux 原生包依赖系统的 glibc 和 ICU。使用精简镜像时，即使 `rf --version` 能正常输出，构建站点时仍可能提示找不到 ICU。以 Ubuntu 24.04 为例，安装 `libicu74` 后重新运行 `rf build` 即可。构建基线记录在压缩包内的 `build-info.txt` 中。
 
 ## 校验下载文件
 
