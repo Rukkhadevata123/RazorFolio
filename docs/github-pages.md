@@ -9,7 +9,7 @@
 | **Actions 直接部署**（推荐） | 直接部署到当前仓库的 GitHub Pages，无需额外 PAT | [github-pages.yml](workflows/github-pages.yml) |
 | **Git 分支发布** | 将生成的 `public/` 推送到当前仓库的产物分支，或独立 Pages 仓库（如 `<user>.github.io`） | [github-pages-branch.yml](workflows/github-pages-branch.yml) |
 
-两份模板均会从 [Releases](https://github.com/Rukkhadevata123/RazorFolio/releases) 下载 Linux 原生包、校验 SHA-256 后执行构建。复制模板后请将 `RAZORFOLIO_DEFAULT_VERSION` 改为目标已发布版本号（不带 `v` 前缀）；手动触发工作流时也可通过 `razorfolio_version` 临时覆盖。
+两份模板均从 [Releases](https://github.com/Rukkhadevata123/RazorFolio/releases) 下载 Linux 原生包，校验 SHA-256 后执行构建。将 `RAZORFOLIO_DEFAULT_VERSION` 设为已发布的版本号，不带 `v` 前缀。手动运行时也可通过 `razorfolio_version` 临时指定版本。
 
 ## 方式一：Actions 直接部署
 

@@ -43,7 +43,7 @@
     padding: .5rem 1rem;
     background: var(--code-toolbar);
     border-bottom: 1px solid var(--code-border);
-    font-family: "Cascadia Code", "JetBrains Mono", ui-monospace, Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: .76rem;
     line-height: 1.5;
 }

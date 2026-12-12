@@ -10,6 +10,7 @@ RazorFolio 使用自身将仓库根目录的 [README.md](../README.md) 与 `docs
 2. 为章节标题补齐与 GitHub 一致的显式锚点（`{#id}`），确保 `--strict-links` 校验通过。
 3. 将指向源码文件的相对链接重写为对应提交的 GitHub 链接。
 4. 复制 `docs/workflows/*.yml` 为 `static/docs/workflows/*.yml.txt` 供直接浏览与下载（保存到博客仓库时去掉末尾 `.txt`）。
+5. 将 `docs/screenshots/*.png` 复制到站点的同名静态路径，让 README 中的截图可以从本地和部署子路径加载。
 
 ## 本地构建与预览
 

@@ -35,7 +35,7 @@ A[编写文章] --> B[发布]</code></pre></div>
         await waitFor(() => nodeFill() && nodeFill() !== lightFill);
         const forestFill = nodeFill();
         root.dataset.theme = 'dark';
-        await waitFor(() => nodeFill() && nodeFill() !== forestFill);
+        await waitFor(() => nodeFill() && nodeFill() !== forestFill && figure.querySelector('.mermaid-viewport[data-dark]'));
 
         root.style.setProperty('--soft', 'invalid-color');
         root.dataset.seed = 'atri';
@@ -43,7 +43,7 @@ A[编写文章] --> B[发布]</code></pre></div>
             !figure.querySelector('.mermaid-status').hidden && figure.querySelector('details').open);
         root.style.removeProperty('--soft');
         root.dataset.theme = 'light';
-        await waitFor(() => figure.dataset.rendered === 'true' && nodeFill());
+        await waitFor(() => figure.dataset.rendered === 'true' && nodeFill() && !figure.querySelector('.mermaid-viewport[data-dark]'));
         result.textContent = 'PASS';
     } catch (error) {
         result.textContent = 'FAIL: ' + error.message;

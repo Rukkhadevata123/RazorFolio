@@ -12,14 +12,14 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>rf</ToolCommandName>
     <PackageId>RazorFolio</PackageId>
-    <Version>0.1.0-dev.1</Version>
+    <Version>2.0.0</Version>
     <Description>A static site generator using Markdown and precompiled Razor templates.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Update="README.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
   </ItemGroup>
 

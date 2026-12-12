@@ -48,6 +48,15 @@ try
         new("docs/releasing.md", "docs/releasing.md", "开发者", ["开发", "部署"])
     ];
     var destinations = guides.ToDictionary(guide => guide.Source, guide => guide.Destination, StringComparer.Ordinal);
+    var assets = Directory.EnumerateFiles(Path.Combine(repo, "docs/workflows"), "*.yml")
+        .Concat(Directory.EnumerateFiles(Path.Combine(repo, "docs/screenshots"), "*.png"))
+        .Select(path => Path.GetRelativePath(repo, path).Replace('\\', '/'))
+        .ToArray();
+    foreach (var asset in assets)
+    {
+        // Plain text workflow downloads also work with the local preview server's MIME types.
+        destinations.Add(asset, asset.EndsWith(".yml", StringComparison.OrdinalIgnoreCase) ? asset + ".txt" : asset);
+    }
     var json = new MetadataJson(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
     string Quote(string value) => JsonSerializer.Serialize(value, json.String);
 
@@ -76,12 +85,11 @@ try
         File.WriteAllText(path, page.Content);
     }
 
-    var downloads = Path.Combine(site, "static/docs/workflows");
-    Directory.CreateDirectory(downloads);
-    foreach (var workflow in Directory.EnumerateFiles(Path.Combine(repo, "docs/workflows"), "*.yml"))
+    foreach (var asset in assets)
     {
-        // Plain text downloads also work with the local preview server's MIME types.
-        File.Copy(workflow, Path.Combine(downloads, Path.GetFileName(workflow) + ".txt"));
+        var path = Path.Combine(site, "static", destinations[asset]);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.Copy(Path.Combine(repo, asset), path);
     }
     Console.WriteLine($"Prepared {pages.Count} guides in {site}");
     return 0;
@@ -173,10 +181,8 @@ static string RewriteLink(
     }
 
     string link;
-    if (destinations.TryGetValue(relative, out var destination)
-        || relative.StartsWith("docs/workflows/", StringComparison.Ordinal))
+    if (destinations.TryGetValue(relative, out var destination))
     {
-        destination ??= relative + ".txt";
         var fromDirectory = Path.GetDirectoryName(Path.Combine(repo, guide.Destination))!;
         link = EncodePath(Path.GetRelativePath(fromDirectory, Path.Combine(repo, destination))) + suffix;
     }

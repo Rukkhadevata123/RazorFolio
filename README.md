@@ -1,17 +1,21 @@
 # RazorFolio
 
-RazorFolio 是使用 C# 与 .NET 11 编写的静态博客生成器。单文件命令行工具 `rf` 将 Markdown 内容和构建期预编译的 Razor 模板生成纯静态 HTML 站点，Windows 与 Linux 原生版解压即用，无需安装 .NET 或 Node.js。
+RazorFolio 是用 C# 和 .NET 11 编写的静态博客生成器。用 Markdown 写文章，运行 `rf build` 即可生成能部署到静态托管服务的博客。Windows x64 和 Linux x64 原生包解压后即可使用，无需安装 .NET 或 Node.js。
+
+| 桌面首页 · 浅色 | 手机阅读 · 深色 |
+| --- | --- |
+| ![溪谷手记的首页、精选文章和作者卡片](docs/screenshots/home.png) | ![手机上的文章标题、目录和正文](docs/screenshots/article.png) |
 
 ## 核心特性
 
-- **零运行时依赖**：原生 AOT 分发，无外部 CDN 与前端打包链路，离线即可构建与浏览。
-- **Material 3 Expressive 默认主题**：基于 `oklch()` 的动态主题色、三态明暗切换（跟随系统 / 浅色 / 深色）、悬浮毛玻璃顶栏、自适应文章卡片密度、阅读进度条与纯净打印样式。
-- **开箱即用的写作能力**：分类、标签、年份归档、精选文章、相关文章推荐、目录跟随、`Ctrl + K` 站内全文搜索、图片预览，以及内置代码高亮、Mermaid 流程图与 KaTeX 数学公式。
-- **构建期质量检查**：支持本地链接、静态资源、大小写与标题锚点校验（`--strict-links`），静态资源自动内容哈希并清理过期产物。
+- **离线建站**无需前端打包工具或外部 CDN。Razor 模板在构建时预编译，代码高亮、Mermaid 和 KaTeX 随程序分发。
+- **Material 3 Expressive 默认主题**提供四套配色，可跟随系统或手动切换明暗。文章支持目录跟随、图片预览、代码复制和浅色打印。
+- 读者可按分类、标签或年份浏览，查看精选文章和相关文章，或用 `Ctrl + K` **搜索全文**。
+- 发布前加上 **`--strict-links`**，检查 Markdown 中的本地页面、资源、路径大小写和锚点。链接检查失败时会保留上一版输出。
 
 ## 快速开始
 
-从 [Releases](https://github.com/Rukkhadevata123/RazorFolio/releases) 下载对应平台的原生包并解压，在解压目录下运行（Windows 请将 `./rf` 替换为 `.\rf.exe`）：
+从 [Releases](https://github.com/Rukkhadevata123/RazorFolio/releases) 下载对应平台的原生包及同名 `.sha256` 文件。[校验并解压](docs/native-package.md#校验下载文件)后，在解压目录下运行以下命令。Windows PowerShell 用户将 `./rf` 换成 `.\rf.exe`。
 
 ```bash
 ./rf new ../my-blog
@@ -19,6 +23,15 @@ RazorFolio 是使用 C# 与 .NET 11 编写的静态博客生成器。单文件�
 ```
 
 打开 `http://127.0.0.1:8080/`，编辑 `my-blog/content/hello.md` 即可实时刷新预览。
+
+按 `Ctrl+C` 停止开发预览，再构建并检查正式站点。
+
+```bash
+./rf build --site ../my-blog --strict-links
+./rf preview --site ../my-blog
+```
+
+确认效果后，将 `my-blog/public/` 里的文件部署到网站根目录。部署在子路径时，先在[站点配置](docs/configuration.md#部署路径404-与订阅)中填写含子路径的 `url`，再重新构建。
 
 ### 站点目录结构
 
@@ -47,7 +60,7 @@ my-blog/
 
 | 主题 | 文档 |
 | --- | --- |
-| 原生包下载、校验与升级 | [使用原生包](docs/native-package.md) |
+| 原生包下载、校验与安装 | [使用原生包](docs/native-package.md) |
 | 站点信息、主题定制、子路径与分享预览 | [配置站点和主题](docs/configuration.md) |
 | Front Matter、Markdown 扩展、公式图表与链接检查 | [写文章](docs/writing.md) |
 | 通过 GitHub Actions 自动部署 | [部署到 GitHub Pages](docs/github-pages.md) |
@@ -55,7 +68,7 @@ my-blog/
 
 ## 从源码开发
 
-安装 [global.json](global.json) 指定的 .NET SDK 后，在仓库根目录运行（命令参数与 `rf` 一致）：
+安装 [global.json](global.json) 指定的 .NET 11 SDK（`11.0.100` 或同一功能带的稳定补丁版本），在仓库根目录运行以下命令。
 
 ```bash
 dotnet run --project src/RazorFolio.Cli -- new ../my-blog

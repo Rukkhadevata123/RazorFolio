@@ -7,12 +7,12 @@
 完整工作流定义见 [native-packages.yml](../.github/workflows/native-packages.yml)。
 
 1. 将准备发布的源码提交推送到 GitHub。
-2. 打开 **Actions → Native packages → Run workflow**，选择目标分支并填写版本号（例如 `1.0.0`，**不要加 `v` 前缀**）。
+2. 打开 **Actions → Native packages → Run workflow**，选择已验收的分支，填写版本号（例如 `2.0.0`，**不要加 `v` 前缀**）。工作流会直接创建公开 Release，试打包请使用下方的本地命令。
 3. 等待 Windows x64 与 Linux x64 打包验证以及 `release` 任务全部完成。
-4. 在 **Releases** 检查生成的标签（如 `v1.0.0`）、两个平台原生包及对应的 `.sha256` 校验文件。
+4. 在 **Releases** 核对标签（如 `v2.0.0`）的提交、自动生成的发行说明、两个平台的原生包及对应的 `.sha256` 文件。
 
 ::: tip 版本标签与预发布
-不需要在本地手动 `git tag`——工作流会自动创建 `v<version>` 标签并生成发行说明。带 `-` 后缀的版本号（如 `1.0.0-preview.1`）会自动标记为 Pre-release。
+工作流自动创建 `v<version>` 标签，使用 GitHub 生成的发行说明。带 `-` 后缀的版本号（如 `2.0.0-preview.1`）会自动标记为 Pre-release。
 :::
 
 ## 本地生成 NativeAOT 原生包
@@ -31,7 +31,7 @@
 ```bash
 dotnet publish src/RazorFolio.Cli -c Release -r win-x64 \
   -p:PublishProfile=NativeAot -p:CreateNativePackage=true \
-  -p:Version=1.0.0-preview.1 -o artifacts/publish/win-x64
+  -p:Version=2.0.0 -o artifacts/publish/win-x64
 ```
 
 ### 产物与自动验证
@@ -43,9 +43,10 @@ dotnet publish src/RazorFolio.Cli -c Release -r win-x64 \
 
 ## .NET 全局/本地工具包
 
-工具版需要目标环境已安装 .NET 11 与 ASP.NET Core 11：
+工具版需要 .NET 11 与 ASP.NET Core 11。以下命令在本地打包并将工具安装到项目的 `artifacts/tools` 目录。
 
 ```bash
-dotnet pack src/RazorFolio.Cli -c Release -p:Version=1.0.0-preview.1 -o artifacts/packages
-dotnet tool install RazorFolio --version 1.0.0-preview.1 --source ./artifacts/packages --tool-path ./artifacts/tools
+dotnet pack src/RazorFolio.Cli -c Release -p:Version=2.0.0 -o artifacts/packages
+dotnet tool install RazorFolio --version 2.0.0 --source ./artifacts/packages --tool-path ./artifacts/tools
+./artifacts/tools/rf --version
 ```

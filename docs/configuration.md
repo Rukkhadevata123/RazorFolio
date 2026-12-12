@@ -88,6 +88,7 @@
 
 - **站点图标**：放置 `static/favicon.svg`。
 - **自定义样式**：放置 `static/custom.css`，样式内相对路径从站点根目录解析。默认主题通过 `--seed-h` / `--seed-c` 与 `--md-*` CSS 变量派生全站色阶，在 `custom.css` 中覆盖少量变量即可统一定制配色。
+- 代码和日期等使用 `--font-mono`。浏览器依次查找本地 Google Sans Code、GoogleSansCode NFM、Cascadia Code、JetBrains Mono、`ui-monospace`、Consolas 和 `monospace`，无需联网下载字体。若要优先使用自己的字体，可在 `static/custom.css` 中写入 `:root { --font-mono: "My Mono", monospace; }`。
 - **静态图片映射**：例如配置中的 `images/logo.png` 对应文件 `static/images/logo.png`。
 
 ## 部署路径、404 与订阅

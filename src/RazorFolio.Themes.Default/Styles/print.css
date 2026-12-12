@@ -11,6 +11,11 @@
         --md-on-surface: #000;
         --md-on-surface-variant: #333;
         --md-primary: #222;
+        --md-primary-container: #edf3fa;
+        --md-on-primary-container: #152c43;
+        --md-tertiary-container: #fff2df;
+        --md-on-tertiary-container: #492b0b;
+        --md-outline: #777;
         --md-outline-variant: #bbb;
         --text: #000;
         --bg: #fff;
@@ -82,6 +87,7 @@
         font-size: 20pt;
     }
     .article-body :is(h2, h3, h4, h5, h6) {
+        margin-block: 1.25rem .55rem;
         break-after: avoid;
     }
     .article-license {
@@ -103,12 +109,27 @@
     }
     .code-block {
         --code-background: #fff;
+        --code-toolbar: #f3f3f3;
         --code-foreground: #000;
         --code-border: #bbb;
         --code-muted: #333;
         background: white;
         color: black;
-        break-inside: auto;
+        box-shadow: none;
+        break-inside: avoid;
+    }
+    .code-block > pre {
+        padding: .7rem .9rem;
+        line-height: 1.4;
+    }
+    .article-body :is(.code-block, .custom-container, .mermaid-diagram, table) {
+        margin-block: .9rem;
+    }
+    .code-toolbar, .custom-container-title {
+        break-after: avoid;
+    }
+    .custom-container {
+        border-left: 3px solid var(--md-outline);
     }
     .code-block .hljs span {
         color: inherit;
@@ -153,6 +174,10 @@
     .mermaid-viewport {
         print-color-adjust: exact;
         overflow: visible;
+    }
+    /* The SVG already contains its screen colors. Keep the labels and background together. */
+    .mermaid-viewport[data-dark] {
+        filter: invert(1) hue-rotate(180deg);
     }
     .mermaid-viewport svg {
         max-width: 100%;

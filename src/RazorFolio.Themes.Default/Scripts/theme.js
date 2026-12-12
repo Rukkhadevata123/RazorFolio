@@ -159,17 +159,45 @@
                 option.setAttribute('aria-checked', String(option.dataset.seedOption === seed));
             }
         };
-        const setMenuOpen = open => {
-            seedMenu.hidden = !open;
-            seedTrigger.setAttribute('aria-expanded', String(open));
+        const openMenu = option => {
+            seedMenu.hidden = false;
+            seedTrigger.setAttribute('aria-expanded', 'true');
+            option.focus();
+        };
+        const closeMenu = () => {
+            seedMenu.hidden = true;
+            seedTrigger.setAttribute('aria-expanded', 'false');
         };
 
         syncSeedOptions(currentSeed);
         seedPicker.hidden = false;
 
-        seedTrigger.addEventListener('click', event => {
-            event.stopPropagation();
-            setMenuOpen(seedMenu.hidden);
+        seedTrigger.addEventListener('click', () => {
+            if (!seedMenu.hidden) closeMenu();
+            else openMenu(seedMenu.querySelector('[aria-checked="true"]') || seedOptions[0]);
+        });
+        seedTrigger.addEventListener('keydown', event => {
+            if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+            event.preventDefault();
+            openMenu(event.key === 'ArrowDown' ? seedOptions[0] : seedOptions.at(-1));
+        });
+        seedMenu.addEventListener('keydown', event => {
+            const index = seedOptions.indexOf(document.activeElement);
+            switch (event.key) {
+                case 'ArrowDown': seedOptions[(index + 1) % seedOptions.length].focus(); break;
+                case 'ArrowUp': seedOptions.at(index - 1).focus(); break;
+                case 'Home': seedOptions[0].focus(); break;
+                case 'End': seedOptions.at(-1).focus(); break;
+                case 'Tab':
+                case 'Escape':
+                    closeMenu();
+                    seedTrigger.focus({ preventScroll: true });
+                    // Let Tab move on from the trigger in the requested direction.
+                    if (event.key === 'Tab') return;
+                    break;
+                default: return;
+            }
+            event.preventDefault();
         });
         for (const option of seedOptions) {
             option.addEventListener('click', () => {
@@ -177,17 +205,15 @@
                 root.dataset.seed = seed;
                 syncSeedOptions(seed);
                 try { localStorage.setItem('razorfolio-color-seed', seed); } catch { }
-                setMenuOpen(false);
+                closeMenu();
+                seedTrigger.focus({ preventScroll: true });
             });
         }
         document.addEventListener('click', event => {
-            if (!seedMenu.hidden && !seedPicker.contains(event.target)) setMenuOpen(false);
+            if (!seedMenu.hidden && !seedPicker.contains(event.target)) closeMenu();
         });
-        document.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && !seedMenu.hidden) {
-                setMenuOpen(false);
-                seedTrigger.focus({ preventScroll: true });
-            }
+        seedPicker.addEventListener('focusout', event => {
+            if (!seedPicker.contains(event.relatedTarget)) closeMenu();
         });
     }
 
@@ -244,7 +270,7 @@
         revealSidebarArticle(desktopSidebar);
     });
 
-    const menus = [...document.querySelectorAll('.mobile-navigation, .mobile-sidebar')];
+    const menus = [...document.querySelectorAll('.mobile-navigation, .mobile-sidebar, .mobile-toc')];
     for (const menu of menus) {
         menu.addEventListener('keydown', event => {
             if (event.key !== 'Escape' || !menu.open) return;
@@ -255,7 +281,7 @@
         menu.addEventListener('toggle', () => {
             if (!menu.open) return;
             if (menu.matches('.mobile-sidebar')) revealSidebarArticle(menu.querySelector('nav'));
-            for (const other of document.querySelectorAll('.mobile-navigation, .mobile-sidebar, .mobile-toc')) {
+            for (const other of menus) {
                 if (other !== menu) other.open = false;
             }
         });
@@ -358,22 +384,12 @@
     mobileToc?.addEventListener('toggle', () => {
         if (mobileToc.open) revealCurrentLink(mobileToc.querySelector('nav'));
     });
-    mobileToc?.addEventListener('keydown', event => {
-        if (event.key !== 'Escape' || !mobileToc.open) return;
-        event.preventDefault();
-        mobileToc.open = false;
-        summary.focus({ preventScroll: true });
-    });
-    document.addEventListener('click', event => {
-        if (mobileToc?.open && !mobileToc.contains(event.target)) mobileToc.open = false;
-    });
 
     for (const link of tocLinks) {
         link.addEventListener('click', event => {
             if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
             const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
             if (!target) return;
-            if (mobileToc) mobileToc.open = false;
             // Keep native fragment history; focus follows keyboard navigation on both layouts.
             requestAnimationFrame(() => {
                 updateCurrentHeading();

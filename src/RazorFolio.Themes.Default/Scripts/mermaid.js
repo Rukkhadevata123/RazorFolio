@@ -149,6 +149,8 @@
                             // Mermaid's strict renderer sanitizes its SVG; the source stays in the code block.
                             diagram.viewport.innerHTML = svg;
                             diagram.viewport.style.backgroundColor = options.themeVariables.background;
+                            // Print can start before a pending theme change finishes rendering.
+                            diagram.viewport.toggleAttribute('data-dark', options.themeVariables.darkMode);
                             diagram.viewport.hidden = false;
                             diagram.status.hidden = true;
                             if (diagram.figure.dataset.rendered !== 'true') diagram.details.open = false;
