@@ -6,6 +6,7 @@
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/RazorFolio.Cli/RazorFolio.Cli.csproj" />
     <ProjectReference Include="../../src/RazorFolio.Themes.Default/RazorFolio.Themes.Default.csproj" />
   </ItemGroup>
 </Project>

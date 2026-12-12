@@ -71,33 +71,19 @@ try
     var pageRenderer = new RazorPageRenderer();
     var markdownPipeline = MarkdownPipelineFactory.Create();
     var linkSeverity = command.StrictLinks ? "error" : "warning";
-    var linkErrors = 0;
     var builder = new SiteBuilder(
         new ArticleParser(markdownPipeline),
         new MarkdownRenderer(markdownPipeline),
         pageRenderer,
         new StaticAssetCopier(),
         DefaultThemeAssets.All,
-        diagnostic =>
-        {
-            if (command.StrictLinks)
-            {
-                linkErrors++;
-            }
-            Console.Error.WriteLine(
-                $"{diagnostic.SourcePath}({diagnostic.Line},{diagnostic.Column}): {linkSeverity} {diagnostic.Code}: "
-                + $"{diagnostic.Message} Link: {diagnostic.Link}");
-        });
+        diagnostic => Console.Error.WriteLine(
+            $"{diagnostic.SourcePath}({diagnostic.Line},{diagnostic.Column}): {linkSeverity} {diagnostic.Code}: "
+            + $"{diagnostic.Message} Link: {diagnostic.Link}"));
     var target = command.Name == "dev"
         ? SiteBuildTarget.Development(command.SiteDirectory)
-        : SiteBuildTarget.Production(command.SiteDirectory, command.UrlOverride);
+        : SiteBuildTarget.Production(command.SiteDirectory, command.UrlOverride, command.StrictLinks);
     var pageCount = await builder.BuildAsync(target);
-
-    if (linkErrors > 0)
-    {
-        Console.Error.WriteLine($"build failed: {linkErrors} local link error(s).");
-        return 1;
-    }
 
     Console.WriteLine($"Built {pageCount} page(s) in {target.OutputDirectory}");
     if (command.Name == "dev")

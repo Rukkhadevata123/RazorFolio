@@ -10,6 +10,14 @@ public sealed class StaticAssetCopier
         IReadOnlyCollection<string> reservedPaths,
         CancellationToken cancellationToken = default)
     {
+        var copies = Plan(sourceDirectory, outputDirectory, reservedPaths);
+        await CopyAsync(copies, cancellationToken);
+        return [.. copies.Select(copy => copy.Target)];
+    }
+
+    internal static (string Source, string Target)[] Plan(
+        string sourceDirectory, string outputDirectory, IReadOnlyCollection<string> reservedPaths)
+    {
         if (!Directory.Exists(sourceDirectory))
         {
             return [];
@@ -30,14 +38,17 @@ public sealed class StaticAssetCopier
                 throw new InvalidDataException($"Static asset conflicts with generated output: {sourcePath}");
             }
         }
+        return copies;
+    }
 
+    internal async Task CopyAsync(
+        (string Source, string Target)[] copies, CancellationToken cancellationToken)
+    {
         foreach (var (sourcePath, targetPath) in copies)
         {
             cancellationToken.ThrowIfCancellationRequested();
             await using var source = File.OpenRead(sourcePath);
             await OutputFile.WriteAsync(targetPath, source.CopyToAsync, cancellationToken);
         }
-
-        return [.. copies.Select(copy => copy.Target)];
     }
 }

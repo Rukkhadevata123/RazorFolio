@@ -38,7 +38,6 @@ public sealed class SiteBuilder(
         var sources = await LoadArticlesAsync(sourceFiles, cancellationToken);
         var plan = new SiteOutputPlan(target, configuration, contentDirectory, sources);
         var homePath = plan.HomePath;
-        var linkResolver = plan.LinkResolver;
 
         SearchDocument[] searchDocuments =
         [
@@ -61,20 +60,17 @@ public sealed class SiteBuilder(
         string[] themeAssetPaths = [.. preparedThemeAssets.Select(asset => asset.OutputPath)];
         var generatedPaths = plan.ValidateGeneratedPaths(themeAssetPaths, searchIndexPath, customStylesheetPath);
 
-        OutputFile.CreateDirectory(outputDirectory);
         string[] themeSourcePaths =
             [.. themeAssets.Select(asset => Path.GetFullPath(asset.RelativePath, outputDirectory))];
-        var assetPaths = await assetCopier.CopyAsync(
+        var copies = StaticAssetCopier.Plan(
             Path.Combine(siteRoot, "static"), outputDirectory,
-            [.. generatedPaths, .. themeSourcePaths], cancellationToken);
-        foreach (var asset in preparedThemeAssets)
-        {
-            await OutputFile.WriteBytesAsync(asset.OutputPath, asset.Content, cancellationToken);
-        }
+            [.. generatedPaths, .. themeSourcePaths]);
+        string[] assetPaths = [.. copies.Select(copy => copy.Target)];
+        string[] outputPaths = [.. generatedPaths, .. assetPaths];
 
-        if (customStylesheetPath is not null)
+        if (!target.StrictLinks)
         {
-            await OutputFile.WriteBytesAsync(customStylesheetPath, customStylesheetContent!, cancellationToken);
+            await WriteAssetsAsync();
         }
 
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
@@ -94,12 +90,6 @@ public sealed class SiteBuilder(
                 .OrderByDescending(output => output.Article.Info.Date)
                 .ThenBy(output => output.Url, StringComparer.Ordinal)
         ];
-        var navigations = orderedArticlePages.Select((output, index) => KeyValuePair.Create(
-            output.OutputPath,
-            new ArticleNavigation(
-                GetAdjacentArticle(orderedArticlePages, index - 1, output.OutputPath),
-                GetAdjacentArticle(orderedArticlePages, index + 1, output.OutputPath))))
-            .ToDictionary();
 
         List<(string Text, string OutputPath)> browsePages = [];
         if (plan.HasArticles) browsePages.Add(("年份归档", plan.ArchivesPath));
@@ -107,117 +97,23 @@ public sealed class SiteBuilder(
         if (plan.HasTags) browsePages.Add(("标签", plan.TagsPath));
 
         var contextFactory = new PageContextFactory(
-            configuration, target, linkResolver, homePath,
+            configuration, target, plan.LinkResolver, homePath,
             new PageContextFactory.AssetPaths(stylesheetPaths, scriptPaths, contentScriptPaths, searchIndexPath, faviconPath),
             feedUrl is null ? null : (plan.FeedPath, feedUrl),
             browsePages,
             [.. orderedArticlePages.Select(output => (output.Article.Info, output.OutputPath))]);
 
-        var pageAnchors = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-        foreach (var output in plan.ContentPages)
+        var pages = new PageOutput(target, reportDiagnostic);
+        await RenderArticlesAsync(plan, orderedArticlePages, contextFactory, pages, cancellationToken);
+        var orderedArticles = await RenderListingsAsync(
+            plan, orderedArticlePages, configuration.PageSize, contextFactory, pages, cancellationToken);
+
+        pages.CheckLinks(plan, outputPaths, configuration.Url, cancellationToken);
+        if (target.StrictLinks)
         {
-            var article = output.Article;
-            var outputPath = output.OutputPath;
-            var homeUrl = PageUrl.GetRelative(outputPath, homePath);
-            TagLink[] tags = article.Info.IsArticle ?
-            [
-                .. article.Info.Tags.Select(tag => new TagLink(tag, PageUrl.GetRelative(outputPath, plan.TagPaths[tag])))
-            ] : [];
-            var categoriesUrl = PageUrl.GetRelative(outputPath, plan.CategoriesPath);
-            CategoryLink[] categories = article.Info.IsArticle ?
-            [
-                .. article.Info.Categories.Select(category =>
-                    new CategoryLink(category, categoriesUrl + "#" + CategoryGroup.GetId(category)))
-            ] : [];
-            var navigation = navigations.GetValueOrDefault(outputPath) ?? new ArticleNavigation(null, null);
-            var rendered = markdownRenderer.Render(article.Body,
-                link => linkResolver.Resolve(link, output.OriginalPath, outputPath));
-            var page = new ArticlePage(
-                article.Info, rendered.BodyHtml, rendered.TitleHtml, rendered.Headings,
-                contextFactory.Create(outputPath, article.Info.Draft), homeUrl, tags, categories, navigation)
-            {
-                RelatedArticles = RelatedArticleSelector.Select(output, orderedArticlePages)
-            };
-            var html = await pageRenderer.RenderAsync(page, cancellationToken);
-            if (reportDiagnostic is not null)
-            {
-                pageAnchors.Add(GetRelativeOutputPath(outputPath), HtmlAnchorReader.Read(html));
-            }
-
-            await OutputFile.WriteTextAsync(outputPath, html, cancellationToken);
+            await WriteAssetsAsync();
+            await pages.FlushAsync(cancellationToken);
         }
-
-        ArticleLink[] orderedArticles =
-        [
-            .. orderedArticlePages.Select(output => CreateArticleLink(output.Article.Info, output.OutputPath, homePath))
-        ];
-        var homePaths = plan.HomePaths;
-        for (var index = 0; index < homePaths.Count; index++)
-        {
-            var outputPath = homePaths[index];
-            ArticleLink[] pageArticles =
-            [
-                .. orderedArticlePages.Skip(index * configuration.PageSize).Take(configuration.PageSize)
-                    .Select(output => CreateArticleLink(output.Article.Info, output.OutputPath, outputPath))
-            ];
-            var pagination = new Pagination(
-                index + 1,
-                homePaths.Count,
-                index > 0 ? PageUrl.GetRelative(outputPath, homePaths[index - 1]) : null,
-                index + 1 < homePaths.Count ? PageUrl.GetRelative(outputPath, homePaths[index + 1]) : null);
-            var home = new HomePage(
-                pageArticles, contextFactory.Create(outputPath), pagination);
-            var homeHtml = await pageRenderer.RenderAsync(home, cancellationToken);
-
-            await OutputFile.WriteTextAsync(outputPath, homeHtml, cancellationToken);
-        }
-
-        if (plan.HasTags)
-        {
-            var tagGroups = GroupByTag(orderedArticles, plan.TagsPath, plan.TagPaths);
-            var archive = new TagArchivePage(
-                tagGroups, contextFactory.Create(plan.TagsPath), PageUrl.GetRelative(plan.TagsPath, homePath));
-            var tagsHtml = await pageRenderer.RenderAsync(archive, cancellationToken);
-            await OutputFile.WriteTextAsync(plan.TagsPath, tagsHtml, cancellationToken);
-
-            var articlePaths = orderedArticlePages.ToDictionary(
-                output => output.Url, output => output.OutputPath, StringComparer.Ordinal);
-            foreach (var group in tagGroups)
-            {
-                var outputPath = plan.TagPaths[group.Name];
-                ArticleLink[] tagArticles =
-                [
-                    .. group.Articles.Select(article => CreateArticleLink(article.Info, articlePaths[article.Url], outputPath))
-                ];
-                var tagPage = new TagPage(
-                    group.Name, tagArticles, contextFactory.Create(outputPath),
-                    PageUrl.GetRelative(outputPath, homePath), PageUrl.GetRelative(outputPath, plan.TagsPath));
-                var html = await pageRenderer.RenderAsync(tagPage, cancellationToken);
-                await OutputFile.WriteTextAsync(outputPath, html, cancellationToken);
-            }
-        }
-
-        if (plan.HasCategories)
-        {
-            var archive = new CategoryArchivePage(
-                GroupByCategory(orderedArticles), contextFactory.Create(plan.CategoriesPath),
-                PageUrl.GetRelative(plan.CategoriesPath, homePath));
-            var categoriesHtml = await pageRenderer.RenderAsync(archive, cancellationToken);
-            await OutputFile.WriteTextAsync(plan.CategoriesPath, categoriesHtml, cancellationToken);
-        }
-
-        if (plan.HasArticles)
-        {
-            var archive = new YearArchivePage(
-                GroupByYear(orderedArticles), contextFactory.Create(plan.ArchivesPath),
-                PageUrl.GetRelative(plan.ArchivesPath, homePath));
-            var archivesHtml = await pageRenderer.RenderAsync(archive, cancellationToken);
-            await OutputFile.WriteTextAsync(plan.ArchivesPath, archivesHtml, cancellationToken);
-        }
-
-        var notFoundPage = new NotFoundPage(contextFactory.Create(plan.NotFoundPath, rootRelative: true));
-        var notFoundHtml = await pageRenderer.RenderAsync(notFoundPage, cancellationToken);
-        await OutputFile.WriteTextAsync(plan.NotFoundPath, notFoundHtml, cancellationToken);
 
         if (plan.GenerateMetadata)
         {
@@ -230,7 +126,15 @@ public sealed class SiteBuilder(
                     output.Article.Info.Updated ?? output.Article.Info.Date))
             ];
             await SitemapWriter.WriteAsync(plan.SitemapPath, entries, cancellationToken);
-            await RssWriter.WriteAsync(plan.FeedPath, configuration, orderedArticles, cancellationToken);
+            try
+            {
+                await RssWriter.WriteAsync(plan.FeedPath, configuration, orderedArticles, cancellationToken);
+            }
+            catch (ArgumentException exception)
+            {
+                // XML serialization can reject characters that were valid in JSON or YAML.
+                throw new InvalidDataException($"Cannot write RSS feed '{plan.FeedPath}': {exception.Message}", exception);
+            }
         }
 
         foreach (var alias in plan.Aliases)
@@ -245,34 +149,149 @@ public sealed class SiteBuilder(
 
         await OutputFile.WriteBytesAsync(searchIndexPath, searchIndexContent, cancellationToken);
         // Keep the stable endpoint for external consumers; pages always use the fingerprinted URL.
-        await SearchIndexWriter.WriteAsync(plan.SearchIndexAliasPath, searchDocuments, cancellationToken);
+        await OutputFile.WriteBytesAsync(plan.SearchIndexAliasPath, searchIndexContent, cancellationToken);
 
-        if (reportDiagnostic is not null)
+        await manifest.CompleteAsync(outputPaths, cancellationToken);
+        return plan.PageCount;
+
+        async Task WriteAssetsAsync()
         {
-            foreach (var alias in plan.Aliases)
+            cancellationToken.ThrowIfCancellationRequested();
+            OutputFile.CreateDirectory(outputDirectory);
+            await assetCopier.CopyAsync(copies, cancellationToken);
+            foreach (var asset in preparedThemeAssets)
             {
-                pageAnchors.Add(GetRelativeOutputPath(alias.OutputPath),
-                    pageAnchors[GetRelativeOutputPath(alias.TargetPath)]);
+                await OutputFile.WriteBytesAsync(asset.OutputPath, asset.Content, cancellationToken);
             }
 
-            var checker = new ContentLinkChecker(outputDirectory,
-                [.. generatedPaths, .. assetPaths], configuration.Url, pageAnchors);
-            foreach (var output in plan.ContentPages)
+            if (customStylesheetPath is not null && customStylesheetContent is not null)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                foreach (var diagnostic in checker.Check(output.Article.Body, output.SourcePath,
-                    output.OriginalPath, output.OutputPath, linkResolver))
-                {
-                    reportDiagnostic(diagnostic);
-                }
+                await OutputFile.WriteBytesAsync(customStylesheetPath, customStylesheetContent, cancellationToken);
             }
         }
 
-        await manifest.CompleteAsync([.. generatedPaths, .. assetPaths], cancellationToken);
-        return plan.PageCount;
+        string[] GetAssetPaths(ThemeAssetKind kind) =>
+        [
+            .. themeAssets.Select((asset, index) => (asset, index))
+                .Where(entry => entry.asset.Kind == kind).Select(entry => themeAssetPaths[entry.index])
+        ];
+    }
 
-        string GetRelativeOutputPath(string path) =>
-            Path.GetRelativePath(outputDirectory, path).Replace(Path.DirectorySeparatorChar, '/');
+    private async Task RenderArticlesAsync(SiteOutputPlan plan, ArticleOutput[] orderedArticlePages,
+        PageContextFactory contextFactory, PageOutput pages, CancellationToken cancellationToken)
+    {
+        var navigations = orderedArticlePages.Select((output, index) => KeyValuePair.Create(
+            output.OutputPath,
+            new ArticleNavigation(
+                GetAdjacentArticle(orderedArticlePages, index - 1, output.OutputPath),
+                GetAdjacentArticle(orderedArticlePages, index + 1, output.OutputPath))))
+            .ToDictionary();
+
+        foreach (var output in plan.ContentPages)
+        {
+            var article = output.Article;
+            var outputPath = output.OutputPath;
+            var homeUrl = PageUrl.GetRelative(outputPath, plan.HomePath);
+            TagLink[] tags = article.Info.IsArticle ?
+            [
+                .. article.Info.Tags.Select(tag => new TagLink(tag, PageUrl.GetRelative(outputPath, plan.TagPaths[tag])))
+            ] : [];
+            var categoriesUrl = PageUrl.GetRelative(outputPath, plan.CategoriesPath);
+            CategoryLink[] categories = article.Info.IsArticle ?
+            [
+                .. article.Info.Categories.Select(category =>
+                    new CategoryLink(category, categoriesUrl + "#" + CategoryGroup.GetId(category)))
+            ] : [];
+            var navigation = navigations.GetValueOrDefault(outputPath) ?? new ArticleNavigation(null, null);
+            var rendered = markdownRenderer.Render(article.Body,
+                link => plan.LinkResolver.Resolve(link, output.OriginalPath, outputPath));
+            var page = new ArticlePage(
+                article.Info, rendered.BodyHtml, rendered.TitleHtml, rendered.Headings,
+                contextFactory.Create(outputPath, article.Info.Draft), homeUrl, tags, categories, navigation)
+            {
+                RelatedArticles = RelatedArticleSelector.Select(output, orderedArticlePages)
+            };
+            var html = await pageRenderer.RenderAsync(page, cancellationToken);
+            await pages.WriteAsync(outputPath, html, cancellationToken);
+        }
+    }
+
+    private async Task<ArticleLink[]> RenderListingsAsync(SiteOutputPlan plan, ArticleOutput[] orderedArticlePages,
+        int pageSize, PageContextFactory contextFactory, PageOutput pages, CancellationToken cancellationToken)
+    {
+        var homePath = plan.HomePath;
+        ArticleLink[] orderedArticles =
+        [
+            .. orderedArticlePages.Select(output => CreateArticleLink(output.Article.Info, output.OutputPath, homePath))
+        ];
+        var homePaths = plan.HomePaths;
+        for (var index = 0; index < homePaths.Count; index++)
+        {
+            var outputPath = homePaths[index];
+            ArticleLink[] pageArticles =
+            [
+                .. orderedArticlePages.Skip(index * pageSize).Take(pageSize)
+                    .Select(output => CreateArticleLink(output.Article.Info, output.OutputPath, outputPath))
+            ];
+            var pagination = new Pagination(
+                index + 1,
+                homePaths.Count,
+                index > 0 ? PageUrl.GetRelative(outputPath, homePaths[index - 1]) : null,
+                index + 1 < homePaths.Count ? PageUrl.GetRelative(outputPath, homePaths[index + 1]) : null);
+            var home = new HomePage(
+                pageArticles, contextFactory.Create(outputPath), pagination);
+            var homeHtml = await pageRenderer.RenderAsync(home, cancellationToken);
+
+            await pages.WriteAsync(outputPath, homeHtml, cancellationToken);
+        }
+
+        if (plan.HasTags)
+        {
+            var tagGroups = GroupByTag(orderedArticles, plan.TagsPath, plan.TagPaths);
+            var archive = new TagArchivePage(
+                tagGroups, contextFactory.Create(plan.TagsPath), PageUrl.GetRelative(plan.TagsPath, homePath));
+            var tagsHtml = await pageRenderer.RenderAsync(archive, cancellationToken);
+            await pages.WriteAsync(plan.TagsPath, tagsHtml, cancellationToken);
+
+            var articlePaths = orderedArticlePages.ToDictionary(
+                output => output.Url, output => output.OutputPath, StringComparer.Ordinal);
+            foreach (var group in tagGroups)
+            {
+                var outputPath = plan.TagPaths[group.Name];
+                ArticleLink[] tagArticles =
+                [
+                    .. group.Articles.Select(article => CreateArticleLink(article.Info, articlePaths[article.Url], outputPath))
+                ];
+                var tagPage = new TagPage(
+                    group.Name, tagArticles, contextFactory.Create(outputPath),
+                    PageUrl.GetRelative(outputPath, homePath), PageUrl.GetRelative(outputPath, plan.TagsPath));
+                var html = await pageRenderer.RenderAsync(tagPage, cancellationToken);
+                await pages.WriteAsync(outputPath, html, cancellationToken);
+            }
+        }
+
+        if (plan.HasCategories)
+        {
+            var archive = new CategoryArchivePage(
+                GroupByCategory(orderedArticles), contextFactory.Create(plan.CategoriesPath),
+                PageUrl.GetRelative(plan.CategoriesPath, homePath));
+            var categoriesHtml = await pageRenderer.RenderAsync(archive, cancellationToken);
+            await pages.WriteAsync(plan.CategoriesPath, categoriesHtml, cancellationToken);
+        }
+
+        if (plan.HasArticles)
+        {
+            var archive = new YearArchivePage(
+                GroupByYear(orderedArticles), contextFactory.Create(plan.ArchivesPath),
+                PageUrl.GetRelative(plan.ArchivesPath, homePath));
+            var archivesHtml = await pageRenderer.RenderAsync(archive, cancellationToken);
+            await pages.WriteAsync(plan.ArchivesPath, archivesHtml, cancellationToken);
+        }
+
+        var notFoundPage = new NotFoundPage(contextFactory.Create(plan.NotFoundPath, rootRelative: true));
+        var notFoundHtml = await pageRenderer.RenderAsync(notFoundPage, cancellationToken);
+        await pages.WriteAsync(plan.NotFoundPath, notFoundHtml, cancellationToken);
+        return orderedArticles;
 
         ArticleLink CreateArticleLink(ArticleInfo info, string targetPath, string fromPath) =>
             new(info, PageUrl.GetRelative(fromPath, targetPath))
@@ -284,12 +303,6 @@ public sealed class SiteBuilder(
                         category, PageUrl.GetRelative(fromPath, plan.CategoriesPath) + "#" + CategoryGroup.GetId(category)))
                 ]
             };
-
-        string[] GetAssetPaths(ThemeAssetKind kind) =>
-        [
-            .. themeAssets.Select((asset, index) => (asset, index))
-                .Where(entry => entry.asset.Kind == kind).Select(entry => themeAssetPaths[entry.index])
-        ];
     }
 
     private static ArticleLink? GetAdjacentArticle(
