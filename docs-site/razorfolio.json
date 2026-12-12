@@ -1,27 +1,38 @@
 {
-  "title": "RazorFolio Docs",
-  "description": "用 Markdown 写作，用 RazorFolio 构建和发布。",
+  "title": "RazorFolio 文档",
+  "description": "从第一篇 Markdown 文章开始，配置主题、预览博客，再发布到 GitHub Pages。",
   "language": "zh-CN",
   "navigation": [
     { "text": "首页", "link": "index.html" },
-    { "text": "开始使用", "link": "guide.md" },
+    { "text": "快速入门", "link": "guide.md" },
+    { "text": "站点配置", "link": "docs/configuration.md" },
     { "text": "写文章", "link": "docs/writing.md" },
+    { "text": "部署指南", "link": "docs/github-pages.md" },
     { "text": "GitHub", "link": "https://github.com/Rukkhadevata123/RazorFolio" }
   ],
   "theme": {
-    "brand": { "text": "RazorFolio Docs" },
+    "brand": { "text": "RazorFolio", "image": "favicon.svg" },
     "hero": {
       "title": "RazorFolio",
-      "description": "从创建博客到发布站点，使用同一套 Markdown 指南。"
+      "description": "用 Markdown 写文章，保存后实时预览。用 Razor 模板生成可直接部署的静态博客。",
+      "image": "flight.svg"
+    },
+    "profile": {
+      "name": "RazorFolio",
+      "avatar": "favicon.svg",
+      "description": "C# · .NET 11 · NativeAOT",
+      "bio": "在 Windows 和 Linux 上离线建站。使用 x64 原生包，无需安装 .NET 或 Node.js。",
+      "links": [
+        { "text": "下载 v2.0.0", "link": "https://github.com/Rukkhadevata123/RazorFolio/releases/tag/v2.0.0" },
+        { "text": "安装指南", "link": "docs/native-package.md" },
+        { "text": "GitHub", "link": "https://github.com/Rukkhadevata123/RazorFolio" }
+      ]
     },
     "sidebar": [
-      { "text": "开始使用", "link": "guide.md" },
-      { "text": "原生包", "link": "docs/native-package.md" },
-      { "text": "站点配置", "link": "docs/configuration.md" },
-      { "text": "写文章", "link": "docs/writing.md" },
-      { "text": "GitHub Pages", "link": "docs/github-pages.md" },
-      { "text": "构建与发布", "link": "docs/releasing.md" }
+      { "text": "安装原生包", "link": "docs/native-package.md" },
+      { "text": "下载稳定版", "link": "https://github.com/Rukkhadevata123/RazorFolio/releases/latest" },
+      { "text": "GitHub 仓库", "link": "https://github.com/Rukkhadevata123/RazorFolio" }
     ],
-    "footer": "文档由当前源码构建"
+    "footer": "RazorFolio · MIT License"
   }
 }

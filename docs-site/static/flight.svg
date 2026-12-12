@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 340" width="920" height="340">
+  <style>
+    :root {
+      --sky: #8dccff; --haze: #d2edff; --glow: #ffe4c2; --sun: #fffbe2;
+      --far: #afc7ef; --rock: #849fe1; --snow: #fff4ec; --cloud: #fff;
+      --hill: #5682ca; --wood: #3564ae; --pine: #254781;
+      --water: #8ab9f0; --shore: #4f94d9; --trail: #346dbb;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --sky: #142452; --haze: #4856a5; --glow: #db91a6; --sun: #ffe2b4;
+        --far: #646db1; --rock: #434b91; --snow: #b5b7ea; --cloud: #9ca8e0;
+        --hill: #2e397b; --wood: #202d60; --pine: #101d42;
+        --water: #475aa1; --shore: #223e7c; --trail: #c1d9ff;
+      }
+    }
+  </style>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="var(--sky)"/>
+      <stop offset=".47" stop-color="var(--haze)"/>
+      <stop offset=".71" stop-color="var(--glow)"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="var(--haze)"/>
+      <stop offset=".35" stop-color="var(--water)"/>
+      <stop offset="1" stop-color="var(--shore)"/>
+    </linearGradient>
+    <linearGradient id="paper" x2="0.4" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#dceaff"/>
+    </linearGradient>
+    <linearGradient id="fold" x2=".7" y2="1">
+      <stop stop-color="#b8e4ff"/>
+      <stop offset="1" stop-color="#507ce0"/>
+    </linearGradient>
+    <path id="pine" d="M0 0-4 15-2 14-7 27-4 26-10 40-5 38-13 53-2 51-2 59H2V51L13 53 5 38 10 40 4 26 7 27 2 14 4 15Z"/>
+    <g id="grove">
+      <use href="#pine" transform="translate(0 23) scale(.62)"/>
+      <use href="#pine" transform="translate(12 9) scale(.87)"/>
+      <use href="#pine" transform="translate(26 19) scale(.72)"/>
+      <use href="#pine" transform="translate(38 1)"/>
+      <use href="#pine" transform="translate(53 18) scale(.71)"/>
+    </g>
+    <path id="spark" d="M0-8Q1-1 6 0 1 1 0 8-1 1-6 0-1-1 0-8" fill="#fff"/>
+  </defs>
+
+  <path fill="url(#sky)" d="M0 0H920V340H0Z"/>
+  <circle cx="735" cy="161" r="93" fill="var(--sun)" opacity=".13"/>
+  <circle cx="735" cy="161" r="72" fill="var(--sun)" opacity=".21"/>
+  <circle cx="735" cy="161" r="53" fill="var(--sun)"/>
+  <g fill="var(--cloud)" opacity=".68">
+    <path d="M130 100h100q12-16 32-14c14-35 59-32 70-4q24-7 35 10l52 5Z"/>
+    <path d="M757 80l44-4q8-10 23-8c5-22 40-29 53-6q21-6 32 10l11 1v7Z"/>
+    <path d="M603 179l57-6q11-9 28-5 7-12 30-5l68 10Z"/>
+    <path d="M386 129l28-4 45 3Z M746 92l28-3 54 2Z"/>
+  </g>
+  <use href="#spark" x="420" y="59"/>
+  <use href="#spark" x="641" y="124"/>
+  <use href="#spark" x="793" y="39"/>
+  <use href="#spark" transform="translate(466 136) scale(.65)"/>
+  <use href="#spark" transform="translate(378 87) scale(.7)"/>
+
+  <!-- The dashed trail follows the folds of the paper plane in the site mark. -->
+  <path d="M78 226C169 173 260 235 345 178S320 110 342 166C361 215 457 188 515 135"
+        fill="none" stroke="var(--trail)" opacity=".8" stroke-width="2.3" stroke-linecap="round" stroke-dasharray="6 9"/>
+  <g stroke-linejoin="round">
+    <path fill="#365fb1" opacity=".13" d="M463 100 644 41 579 168 537 134 513 157 518 120Z"/>
+    <path fill="url(#paper)" d="M457 92 644 34 574 158 533 125 510 149 514 111Z"/>
+    <path fill="url(#fold)" d="M514 111 644 34 534 125 510 149Z"/>
+    <path fill="#3456a0" d="M510 149 528 119 644 34 534 125Z"/>
+    <path fill="#fff" d="M457 92 644 34 514 111Z"/>
+    <path fill="url(#paper)" d="M528 119 644 34 574 158Z"/>
+    <path d="M528 119 644 34 574 158" stroke="#fff" stroke-width="1.2" fill="none"/>
+  </g>
+
+  <!-- Layered ridgelines frame a narrow inlet of the lake. -->
+  <path fill="var(--far)" d="M0 199 203 179 314 225 412 199 448 207 510 177 534 194 567 187 615 210 679 189 729 219 822 174 920 218V272H0Z"/>
+  <path fill="var(--rock)" d="M0 154 140 178 193 152 240 174 267 171 382 222 466 237 540 222 619 240 708 205 743 202 829 132 866 148 920 111V260H0Z"/>
+  <path fill="var(--snow)" opacity=".85" d="M760 188 829 132 866 148 920 111V138L900 151 903 135 867 163 842 147 844 157 826 147 801 172 807 156Z"/>
+  <path fill="var(--hill)" d="M0 202Q128 139 280 217T521 253L641 240Q696 243 761 208T920 159V267H0Z"/>
+  <path fill="url(#lake)" d="M0 245H920V340H0Z"/>
+  <path fill="var(--sun)" opacity=".8" d="M570 246h163l-62 4 38 2-145 3 73-5Zm17 16h97l-52 3Zm-64 10h132l-68 3Zm154 9h-87l45 3Zm-111 10h53l-30 2Z"/>
+  <path stroke="var(--haze)" stroke-width="2" opacity=".75" d="M423 277h68m17 0h24m-50 18h75m83-27h85m-160 40h115m-90 9h36m46-26h38"/>
+  <g fill="var(--wood)">
+    <path d="M0 186Q145 181 278 224T549 266L360 283 0 312ZM920 184Q865 196 821 221T673 257L920 276Z"/>
+    <use href="#grove" transform="translate(269 188) scale(.84)"/>
+    <use href="#grove" transform="translate(317 209) scale(.58)"/>
+    <use href="#grove" transform="translate(352 218) scale(.53)"/>
+    <use href="#grove" transform="translate(385 234) scale(.39)"/>
+    <use href="#grove" transform="translate(780 216) scale(.48)"/>
+    <use href="#grove" transform="translate(808 188) scale(.85)"/>
+    <use href="#grove" transform="translate(855 151) scale(1.26)"/>
+  </g>
+  <g fill="var(--pine)">
+    <path d="M0 196 242 227Q365 270 459 310L549 340H0ZM920 220Q862 259 796 272T627 340H920Z"/>
+    <use href="#grove" transform="translate(174 149) scale(1.8)"/>
+    <use href="#grove" transform="translate(264 175) scale(1.76)"/>
+    <use href="#grove" transform="translate(351 229) scale(1.24)"/>
+    <use href="#grove" transform="translate(420 278) scale(.68)"/>
+    <use href="#grove" transform="translate(721 259) scale(.74)"/>
+    <use href="#grove" transform="translate(752 209) scale(1.44)"/>
+    <use href="#pine" transform="translate(835 152) scale(2.05)"/>
+    <use href="#grove" transform="translate(851 118) scale(2.27)"/>
+  </g>
+</svg>

@@ -40,12 +40,20 @@ try
 
     Guide[] guides =
     [
-        new("README.md", "guide.md", "开始使用", ["入门", "开发"]),
-        new("docs/native-package.md", "docs/native-package.md", "开始使用", ["入门", "部署"]),
-        new("docs/configuration.md", "docs/configuration.md", "使用指南", ["配置", "部署"]),
-        new("docs/writing.md", "docs/writing.md", "使用指南", ["写作", "配置"]),
-        new("docs/github-pages.md", "docs/github-pages.md", "使用指南", ["部署"]),
-        new("docs/releasing.md", "docs/releasing.md", "开发者", ["开发", "部署"])
+        // The overview is dated to the 2.0.0 release. The other guides are evergreen.
+        new("README.md", "guide.md", "开始使用", ["入门", "CLI"],
+            "从示例文章开始，认识博客目录，用 rf 创建、预览和构建你的第一个站点。",
+            Title: "快速入门与常用命令", Star: true, Date: "2026-12-12"),
+        new("docs/native-package.md", "docs/native-package.md", "开始使用", ["入门", "安装"],
+            "下载 Windows 或 Linux 原生包，核对 SHA-256，解压后检查版本并试运行。"),
+        new("docs/configuration.md", "docs/configuration.md", "使用指南", ["配置", "主题"],
+            "设置站点名称、导航和首页封面，用 custom.css 调整字体、配色与布局。", Star: true),
+        new("docs/writing.md", "docs/writing.md", "使用指南", ["Markdown", "写作"],
+            "用 Front Matter 管理标签和草稿，在正文中插入数学公式与 Mermaid 图表。", Star: true),
+        new("docs/github-pages.md", "docs/github-pages.md", "使用指南", ["部署", "GitHub Actions"],
+            "选择直接部署或分支发布模板，配置 GitHub Actions，推送文章后自动更新博客。"),
+        new("docs/releasing.md", "docs/releasing.md", "开发者", ["开发", "NativeAOT"],
+            "从源码构建 RazorFolio，打包并验证原生程序，或将命令行工具安装到本地。")
     ];
     var destinations = guides.ToDictionary(guide => guide.Source, guide => guide.Destination, StringComparer.Ordinal);
     var assets = Directory.EnumerateFiles(Path.Combine(repo, "docs/workflows"), "*.yml")
@@ -70,7 +78,10 @@ try
         {
             throw new InvalidDataException($"Expected an opening H1 in {guide.Source}");
         }
-        var metadata = $"---\ntitle: {Quote(title.Groups[1].Value)}\n"
+        var metadata = $"---\ntitle: {Quote(guide.Title ?? title.Groups[1].Value)}\n"
+            + $"description: {Quote(guide.Description)}\n"
+            + (guide.Star ? "star: true\n" : "")
+            + (guide.Date is null ? "" : $"date: {guide.Date}\n")
             + $"category: [{Quote(guide.Category)}]\n"
             + $"tags: [{string.Join(", ", guide.Tags.Select(Quote))}]\n---\n\n";
         pages.Add((guide.Destination, metadata + PrepareMarkdown(text, guide, repo, revision, destinations)));
@@ -78,6 +89,12 @@ try
 
     Directory.CreateDirectory(site);
     File.Copy(Path.Combine(repo, "docs-site/razorfolio.json"), Path.Combine(site, "razorfolio.json"));
+    var siteAssets = Path.Combine(site, "static");
+    Directory.CreateDirectory(siteAssets);
+    foreach (var file in Directory.EnumerateFiles(Path.Combine(repo, "docs-site/static")))
+    {
+        File.Copy(file, Path.Combine(siteAssets, Path.GetFileName(file)));
+    }
     foreach (var page in pages)
     {
         var path = Path.Combine(site, "content", page.Destination);
@@ -87,7 +104,7 @@ try
 
     foreach (var asset in assets)
     {
-        var path = Path.Combine(site, "static", destinations[asset]);
+        var path = Path.Combine(siteAssets, destinations[asset]);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.Copy(Path.Combine(repo, asset), path);
     }
@@ -137,7 +154,11 @@ static string PrepareMarkdown(
                 {
                     identifier = $"{slug}-{suffix++}";
                 }
-                line = line.TrimEnd() + $" {{#{identifier}}}";
+                // The guide can have a different title, but links to the README's original H1 must still work.
+                var headingText = result.Length == 0 && guide.Title is not null
+                    ? $"# {guide.Title}"
+                    : line.TrimEnd();
+                line = headingText + $" {{#{identifier}}}";
             }
 
             // Repository guides use inline Markdown links. Keep inline code examples literal.
@@ -200,7 +221,9 @@ static string EncodePath(string path) =>
 
 static string ScriptPath([CallerFilePath] string path = "") => path;
 
-sealed record Guide(string Source, string Destination, string Category, string[] Tags);
+sealed record Guide(
+    string Source, string Destination, string Category, string[] Tags, string Description,
+    string? Title = null, bool Star = false, string? Date = null);
 
 [JsonSerializable(typeof(string))]
 partial class MetadataJson : JsonSerializerContext;
